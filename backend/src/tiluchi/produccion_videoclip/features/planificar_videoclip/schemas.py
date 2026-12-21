@@ -22,6 +22,7 @@ class PlanificarVideoclipEntrada(BaseModel):
     movimiento_defecto: Literal["zoom", "paneo", "svd"] = "zoom"
     pausar_revision_guion: bool = True
     pausar_revision_imagenes: bool = True
+    conservar_escenas: bool = False
     incluir_subtitulos: bool = False
     karaoke_proceso_id: str | None = None
     escenas_iniciales: list[EscenaInicialEntrada] | None = None

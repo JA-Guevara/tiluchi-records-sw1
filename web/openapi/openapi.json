@@ -6226,6 +6226,11 @@
             "title": "Pausar Revision Imagenes",
             "default": true
           },
+          "conservar_escenas": {
+            "type": "boolean",
+            "title": "Conservar Escenas",
+            "default": false
+          },
           "incluir_subtitulos": {
             "type": "boolean",
             "title": "Incluir Subtitulos",

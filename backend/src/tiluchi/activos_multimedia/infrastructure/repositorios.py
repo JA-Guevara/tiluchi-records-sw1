@@ -57,6 +57,15 @@ class RepositorioActivosSql:
     def listar_recientes_generados(
         self, usuario_id: str, limite: int = 10
     ) -> list[ActivoMultimedia]:
+        entregas_finales = (
+            MediaAssetKind.FINAL_VIDEOCLIP.value,
+            MediaAssetKind.KARAOKE_VIDEO.value,
+            MediaAssetKind.KARAOKE_PERFORMANCE_VIDEO.value,
+            MediaAssetKind.FINAL_MIX.value,
+            MediaAssetKind.FACE_SWAP_RESULT_VIDEO.value,
+            MediaAssetKind.INSTRUMENTAL_STEM.value,
+            MediaAssetKind.VOCAL_STEM.value,
+        )
         with self._fabrica() as db:
             filas = db.scalars(
                 select(ActivoMultimediaORM)
@@ -64,6 +73,7 @@ class RepositorioActivosSql:
                     ActivoMultimediaORM.user_id == usuario_id,
                     ActivoMultimediaORM.origin == MediaAssetOrigin.GENERATED.value,
                     ActivoMultimediaORM.status == MediaAssetStatus.READY.value,
+                    ActivoMultimediaORM.kind.in_(entregas_finales),
                 )
                 .order_by(ActivoMultimediaORM.created_at.desc())
                 .limit(limite)

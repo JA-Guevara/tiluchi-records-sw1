@@ -148,6 +148,7 @@ class FlujoProduccionVideoclip:
             "movimiento_defecto": movimiento.value,
             "pausar_revision_guion": bool(entrada.get("pausar_revision_guion", True)),
             "pausar_revision_imagenes": bool(entrada.get("pausar_revision_imagenes", True)),
+            "conservar_escenas": bool(entrada.get("conservar_escenas", False)),
             "incluir_subtitulos": bool(entrada.get("incluir_subtitulos", False)),
             "karaoke_proceso_id": entrada.get("karaoke_proceso_id"),
             "escenas_iniciales": escenas_iniciales,

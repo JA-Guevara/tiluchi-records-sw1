@@ -298,6 +298,7 @@ def test_videoclip_completo_con_revision_guion_imagen_propia_y_regenerar_escena(
             "movimiento_defecto": "paneo",
             "pausar_revision_guion": True,
             "pausar_revision_imagenes": True,
+            "conservar_escenas": True,
         },
     )
     assert resp.status_code == 201
@@ -366,3 +367,80 @@ def test_videoclip_completo_con_revision_guion_imagen_propia_y_regenerar_escena(
     assert final["estado"] == "COMPLETED"
     assert final["resultado"]["videoclip_activo_id"]
     assert len(final["resultado"]["clips_activo_ids"]) == 2
+
+
+def test_videoclip_automatico_guarda_solo_entrega_final_y_limpia_intermedios(
+    fabrica_entorno,
+) -> None:
+    ent = fabrica_entorno()
+    c = ent.client
+    headers, _ = registrar_y_autenticar(c, correo="limpio@tiluchi.com")
+    proy = c.post("/api/v1/proyectos", headers=headers, json={"titulo": "Videoclip Limpio"}).json()
+    audio = subir_activo_completo(
+        c,
+        headers,
+        proy["id"],
+        tipo="ORIGINAL_AUDIO",
+        nombre_archivo="mi_cancion.wav",
+        tipo_mime="audio/wav",
+        contenido=construir_wav_prueba(3.0),
+        duracion_segundos=12.0,
+    )
+    img_propia = subir_activo_completo(
+        c,
+        headers,
+        proy["id"],
+        tipo="STORYBOARD_SCENE_IMAGE",
+        nombre_archivo="foto_banda.png",
+        tipo_mime="image/png",
+        contenido=b"\x89PNGPROPIA",
+    )
+
+    resp = c.post(
+        f"/api/v1/proyectos/{proy['id']}/videoclip",
+        headers=headers,
+        json={
+            "audio_activo_id": audio["id"],
+            "prompt_idea": "Atardecer dorado en la ciudad",
+            "estilo_visual": "cinematografico",
+            "formato": "16:9",
+            "movimiento_defecto": "zoom",
+            "pausar_revision_guion": False,
+            "pausar_revision_imagenes": False,
+            "escenas_iniciales": [
+                {
+                    "titulo": "Foto propia",
+                    "descripcion": "Banda",
+                    "prompt_visual": "banda en vivo",
+                    "inicio_segundos": 0.0,
+                    "fin_segundos": 6.0,
+                    "movimiento": "zoom",
+                    "imagen_propia_activo_id": img_propia["id"],
+                },
+                {
+                    "titulo": "Escena IA",
+                    "descripcion": "Paisaje",
+                    "prompt_visual": "golden hour city skyline",
+                    "inicio_segundos": 6.0,
+                    "fin_segundos": 12.0,
+                    "movimiento": "zoom",
+                },
+            ],
+        },
+    )
+    assert resp.status_code == 201
+    proc_id = resp.json()["proceso_id"]
+    assert ejecutar_ciclo_unico() is True
+    final = c.get(f"/api/v1/procesos/{proc_id}", headers=headers).json()
+    assert final["estado"] == "COMPLETED"
+    assert final["resultado"]["clips_activo_ids"] == []
+    assert final["resultado"]["intermedios_limpiados"] == 3  # 2 clips + 1 imagen generada IA
+
+    activos = c.get(f"/api/v1/proyectos/{proy['id']}/activos", headers=headers).json()
+    tipos = [a["tipo"] for a in activos]
+    nombres = [a["nombre_archivo"] for a in activos]
+    assert "VIDEO_CLIP" not in tipos
+    assert "mi_cancion_videoclip.mp4" in nombres
+    assert "foto_banda.png" in nombres  # La foto subida por el usuario nunca se elimina
+    assert len(activos) == 3  # audio original + foto propia + videoclip final
+

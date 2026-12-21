@@ -91,7 +91,7 @@ class AlmacenamientoLocal:
         """Devuelve (ruta_temporal, ruta_final) dentro del almacenamiento para streaming sin RAM."""
         destino = self._ruta_segura(clave_objeto)
         destino.parent.mkdir(parents=True, exist_ok=True)
-        temporal = destino.parent / f".{destino.name}.{uuid.uuid4().hex}.part"
+        temporal = destino.parent / f".{uuid.uuid4().hex[:12]}.part"
         return temporal, destino
 
     def guardar_bytes(self, clave_objeto: str, contenido: bytes, tipo_mime: str) -> int:

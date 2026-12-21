@@ -39,7 +39,7 @@ import {
 import { mensajeParaUsuario } from "@/shared/api/errores";
 import type { Dto } from "@/shared/api/tipos";
 
-type FiltroCategoria = "todos" | "audio" | "video" | "imagen" | "resultados";
+type FiltroCategoria = "todos" | "subidos" | "resultados" | "audio" | "video" | "imagen";
 
 function IconoCategoria({ mime }: { mime: string }) {
   const cat = categoriaActivo(mime);
@@ -140,6 +140,8 @@ export function PaginaArchivos() {
   const [origen, setOrigen] = useState("");
   const [error, setError] = useState("");
   const [porEliminar, setPorEliminar] = useState<{ id: string; nombre: string } | null>(null);
+  const [confirmarLimpiarIntermedios, setConfirmarLimpiarIntermedios] = useState(false);
+  const [limpiandoIntermedios, setLimpiandoIntermedios] = useState(false);
 
   async function cargarCancionMuestra() {
     setError("");
@@ -154,13 +156,19 @@ export function PaginaArchivos() {
   }
 
   const todos = q.data ?? [];
+  const todosPrincipales = todos.filter((a) => !esIntermedioIA(a.tipo, a.origen));
+  const todosIntermedios = todos.filter((a) => esIntermedioIA(a.tipo, a.origen));
+
   const filtrados = todos.filter((a) => {
     if (!a.nombre_archivo.toLowerCase().includes(filtro.toLowerCase())) return false;
     if (origen && a.origen !== origen) return false;
+    if (categoria === "subidos") return a.origen === "UPLOADED";
+    if (categoria === "resultados") {
+      return a.origen === "GENERATED" && !esIntermedioIA(a.tipo, a.origen);
+    }
     if (categoria === "audio") return categoriaActivo(a.tipo_mime) === "audio";
     if (categoria === "video") return categoriaActivo(a.tipo_mime) === "video";
     if (categoria === "imagen") return categoriaActivo(a.tipo_mime) === "imagen";
-    if (categoria === "resultados") return a.origen === "GENERATED";
     return true;
   });
 
@@ -174,12 +182,34 @@ export function PaginaArchivos() {
     : filtrados.filter((a) => esIntermedioIA(a.tipo, a.origen));
 
   const conteos = {
-    todos: todos.length,
-    audio: todos.filter((a) => categoriaActivo(a.tipo_mime) === "audio").length,
-    video: todos.filter((a) => categoriaActivo(a.tipo_mime) === "video").length,
-    imagen: todos.filter((a) => categoriaActivo(a.tipo_mime) === "imagen").length,
-    resultados: todos.filter((a) => a.origen === "GENERATED").length,
+    todos: todosPrincipales.length,
+    subidos: todosPrincipales.filter((a) => a.origen === "UPLOADED").length,
+    resultados: todosPrincipales.filter((a) => a.origen === "GENERATED").length,
+    audio: todosPrincipales.filter((a) => categoriaActivo(a.tipo_mime) === "audio").length,
+    video: todosPrincipales.filter((a) => categoriaActivo(a.tipo_mime) === "video").length,
+    imagen: todosPrincipales.filter((a) => categoriaActivo(a.tipo_mime) === "imagen").length,
   };
+
+  async function limpiarTodosIntermedios() {
+    setLimpiandoIntermedios(true);
+    setError("");
+    let eliminados = 0;
+    try {
+      for (const item of todosIntermedios) {
+        await eliminar.mutateAsync(item.id);
+        eliminados += 1;
+      }
+      toast.exito(
+        "Archivos intermedios limpiados",
+        `Se eliminaron ${eliminados} escenas/clips temporales; tus archivos y entregas finales siguen intactos.`,
+      );
+    } catch (e) {
+      setError(mensajeParaUsuario(e));
+    } finally {
+      setLimpiandoIntermedios(false);
+      setConfirmarLimpiarIntermedios(false);
+    }
+  }
 
   return (
     <section className="space-y-5">
@@ -209,10 +239,11 @@ export function PaginaArchivos() {
             {(
               [
                 ["todos", "Todos", Layers],
+                ["subidos", "Mis archivos", FolderOpen],
+                ["resultados", "Resultados finales", Sparkles],
                 ["audio", "Audios", Music],
                 ["video", "Vídeos", Film],
                 ["imagen", "Imágenes", ImageIcon],
-                ["resultados", "Resultados IA", Sparkles],
               ] as const
             ).map(([clave, etiqueta, Icono]) => {
               const activa = categoria === clave;
@@ -282,11 +313,30 @@ export function PaginaArchivos() {
 
         {intermedios.length > 0 && (
           <details className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40 p-4 space-y-3">
-            <summary className="cursor-pointer text-sm font-medium text-zinc-700 dark:text-zinc-300 flex items-center gap-2 select-none">
-              <Layers size={15} className="text-brand-600 dark:text-brand-400" aria-hidden="true" />
-              <span>Escenas y archivos intermedios de IA ({intermedios.length})</span>
+            <summary className="cursor-pointer text-sm font-medium text-zinc-700 dark:text-zinc-300 flex flex-wrap items-center justify-between gap-2 select-none">
+              <span className="flex items-center gap-2">
+                <Layers
+                  size={15}
+                  className="text-brand-600 dark:text-brand-400"
+                  aria-hidden="true"
+                />
+                <span>Escenas y archivos intermedios de IA ({intermedios.length})</span>
+              </span>
+              <span className="text-xs text-zinc-500">
+                Clips e imágenes de pasos intermedios (no afectan tu entrega final)
+              </span>
             </summary>
-            <div className="grid xl:grid-cols-2 gap-4 pt-2">
+            <div className="flex justify-end pt-1">
+              <Boton
+                variante="secundario"
+                className="text-xs px-3 py-1.5"
+                onClick={() => setConfirmarLimpiarIntermedios(true)}
+              >
+                <Trash2 size={13} aria-hidden="true" /> Limpiar intermedios (
+                {todosIntermedios.length})
+              </Boton>
+            </div>
+            <div className="grid xl:grid-cols-2 gap-4">
               {intermedios.map((a) => (
                 <TarjetaArchivo
                   key={a.id}
@@ -338,6 +388,19 @@ export function PaginaArchivos() {
             setPorEliminar(null);
           }
         }}
+      />
+      <DialogoConfirmacion
+        abierto={confirmarLimpiarIntermedios}
+        titulo="Limpiar escenas y archivos intermedios"
+        mensaje={`¿Eliminar los ${todosIntermedios.length} archivos temporales de IA (clips e imágenes de escenas) de este proyecto?`}
+        detalles={[
+          "Tus archivos subidos y tus entregas finales (videoclips, karaokes y mezclas) NO se borran.",
+          "Libera espacio y deja la biblioteca completamente limpia.",
+        ]}
+        textoConfirmar="Sí, limpiar intermedios"
+        ocupado={limpiandoIntermedios}
+        alCancelar={() => setConfirmarLimpiarIntermedios(false)}
+        alConfirmar={() => void limpiarTodosIntermedios()}
       />
     </section>
   );

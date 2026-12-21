@@ -54,6 +54,7 @@ export function PaginaVideoclip() {
   const [movimiento, setMovimiento] = useState<"zoom" | "paneo" | "svd">("zoom");
   const [revisarGuion, setRevisarGuion] = useState(false);
   const [revisarImagenes, setRevisarImagenes] = useState(false);
+  const [conservarEscenas, setConservarEscenas] = useState(false);
   const [karaokeId, setKaraokeId] = useState("");
   const [errorWizard, setErrorWizard] = useState("");
 
@@ -95,6 +96,7 @@ export function PaginaVideoclip() {
         movimiento_defecto: movimiento,
         pausar_revision_guion: revisarGuion,
         pausar_revision_imagenes: revisarImagenes,
+        conservar_escenas: conservarEscenas,
         incluir_subtitulos: Boolean(karaokeId),
         karaoke_proceso_id: karaokeId || null,
       });
@@ -315,9 +317,17 @@ export function PaginaVideoclip() {
 
               <details className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 space-y-2">
                 <summary className="cursor-pointer text-sm font-medium">
-                  Más opciones (pausas de revisión y subtítulos)
+                  Más opciones (pausas de revisión, escenas y subtítulos)
                 </summary>
                 <div className="pt-2 space-y-2">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={conservarEscenas}
+                      onChange={(e) => setConservarEscenas(e.target.checked)}
+                    />
+                    Conservar imágenes y clips de escenas por separado en la biblioteca
+                  </label>
                   <label className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
@@ -366,7 +376,9 @@ export function PaginaVideoclip() {
                   <strong>Revisiones activas:</strong>{" "}
                   {[revisarGuion && "Guion", revisarImagenes && "Imágenes"]
                     .filter(Boolean)
-                    .join(" + ") || "Ninguna (automático)"}
+                    .join(" + ") || "Ninguna (automático)"}{" "}
+                  · <strong>Entrega:</strong>{" "}
+                  {conservarEscenas ? "Videoclip + escenas separadas" : "Solo videoclip final"}
                 </p>
                 <p className="text-xs text-zinc-600 dark:text-zinc-400">
                   <strong>Idea:</strong> {idea.trim() || "Sin descripción todavía"}

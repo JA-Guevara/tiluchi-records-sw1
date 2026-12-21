@@ -2173,6 +2173,11 @@ export interface components {
              */
             pausar_revision_imagenes: boolean;
             /**
+             * Conservar Escenas
+             * @default false
+             */
+            conservar_escenas: boolean;
+            /**
              * Incluir Subtitulos
              * @default false
              */

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from tiluchi.activos_multimedia import api as activos_api
@@ -66,11 +67,12 @@ class PasoComponerVideoclip:
             ancho=ancho,
             alto=alto,
         )
+        base_audio = Path(audio_dto.nombre_archivo).stem
         final_dto = activos_api.crear_activo_generado(
             proyecto_id=contexto.proyecto_id,
             usuario_id=contexto.usuario_id,
             tipo=MediaAssetKind.FINAL_VIDEOCLIP,
-            nombre_archivo="videoclip_final.mp4",
+            nombre_archivo=f"{base_audio}_videoclip.mp4",
             tipo_mime="video/mp4",
             contenido=video_bytes,
             duracion_segundos=audio_dto.duracion_segundos,
@@ -81,12 +83,31 @@ class PasoComponerVideoclip:
                 "con_subtitulos": bool(subtitulos_srt),
             },
         )
+
+        # Por defecto limpiamos clips e imágenes generadas intermedias al terminar el montaje,
+        # conservando siempre intactas las imágenes propias subidas por el usuario.
+        conservar_escenas = bool(contexto.entrada.get("conservar_escenas", False))
+        intermedios_limpiados = 0
+        if not conservar_escenas:
+            por_eliminar: set[str] = set(clips_ids)
+            for escena in escenas:
+                img_gen = escena.imagen_generada_activo_id
+                if img_gen and img_gen != escena.imagen_propia_activo_id:
+                    por_eliminar.add(img_gen)
+                    escena.imagen_generada_activo_id = None
+                escena.clip_activo_id = None
+            if por_eliminar:
+                intermedios_limpiados = activos_api.eliminar_activos_por_ids(list(por_eliminar))
+            clips_ids = []
+
         contexto.resultado.update(
             {
                 "videoclip_activo_id": final_dto.id,
                 "clips_activo_ids": clips_ids,
                 "escenas": [e.a_dict() for e in escenas],
                 "con_subtitulos": bool(subtitulos_srt),
+                "conservar_escenas": conservar_escenas,
+                "intermedios_limpiados": intermedios_limpiados,
             }
         )
         contexto.reportar_progreso(100, "Videoclip final completado.")
