@@ -2099,6 +2099,22 @@ export interface components {
              * @default 0
              */
             volumen_voz_guia: number;
+            /**
+             * Solo Subtitulos
+             * @default false
+             */
+            solo_subtitulos: boolean;
+            /**
+             * Mantener Video Original
+             * @default false
+             */
+            mantener_video_original: boolean;
+            /**
+             * Transcribir Desde
+             * @default original
+             * @enum {string}
+             */
+            transcribir_desde: "original" | "voz_separada";
             estilo?: components["schemas"]["EstiloKaraokeEntrada"];
         };
         /** PlanificarReemplazoEntrada */

@@ -81,6 +81,7 @@ class PasoComponerVideoclip:
                 "estilo_visual": contexto.entrada.get("estilo_visual"),
                 "escenas": len(escenas),
                 "con_subtitulos": bool(subtitulos_srt),
+                "origen_activo_id": audio_id,
             },
         )
 

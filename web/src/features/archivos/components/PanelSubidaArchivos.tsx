@@ -30,9 +30,10 @@ interface ItemColaSubida {
   id: string;
   archivo: File;
   tipo: TipoSubida;
-  estado: "pendiente" | "subiendo" | "confirmando" | "listo" | "error";
+  estado: "pendiente" | "preparando" | "subiendo" | "confirmando" | "listo" | "error";
   progreso: number;
   cargados: number;
+  velocidadBps: number;
   error?: string;
 }
 
@@ -101,6 +102,7 @@ export function PanelSubidaArchivos({ proyectoId }: { proyectoId: string }) {
           estado: "pendiente" as const,
           progreso: 0,
           cargados: 0,
+          velocidadBps: 0,
         };
       }),
     ]);
@@ -123,7 +125,7 @@ export function PanelSubidaArchivos({ proyectoId }: { proyectoId: string }) {
     // Si hay un archivo grande (>15 MB) subiendo, priorizamos 1 a la vez para no saturar el ancho de banda.
     const hayGrandeActivo = colaRef.current.some(
       (x) =>
-        (x.estado === "subiendo" || x.estado === "confirmando") &&
+        (x.estado === "preparando" || x.estado === "subiendo" || x.estado === "confirmando") &&
         x.archivo.size > UMBRAL_ARCHIVO_GRANDE,
     );
     const maxConcurrencia = hayGrandeActivo ? 1 : 2;
@@ -142,7 +144,14 @@ export function PanelSubidaArchivos({ proyectoId }: { proyectoId: string }) {
       actualizarCola((prev) =>
         prev.map((x) =>
           x.id === siguiente.id
-            ? { ...x, estado: "subiendo", progreso: 0, cargados: 0, error: undefined }
+            ? {
+                ...x,
+                estado: "preparando",
+                progreso: 0,
+                cargados: 0,
+                velocidadBps: 0,
+                error: undefined,
+              }
             : x,
         ),
       );
@@ -162,7 +171,7 @@ export function PanelSubidaArchivos({ proyectoId }: { proyectoId: string }) {
         archivo,
         tipo,
         senal: ctrl.signal,
-        progreso: (pct, cargados) => {
+        progreso: (pct, cargados, _total, velocidadBps) => {
           actualizarCola((prev) =>
             prev.map((x) =>
               x.id === itemId
@@ -171,6 +180,7 @@ export function PanelSubidaArchivos({ proyectoId }: { proyectoId: string }) {
                     estado: pct >= 100 ? "confirmando" : "subiendo",
                     progreso: pct,
                     cargados: cargados ?? x.cargados,
+                    velocidadBps: velocidadBps ?? x.velocidadBps,
                   }
                 : x,
             ),
@@ -261,7 +271,7 @@ export function PanelSubidaArchivos({ proyectoId }: { proyectoId: string }) {
 
   const pendientes = cola.filter((x) => x.estado === "pendiente").length;
   const enProgreso = cola.filter(
-    (x) => x.estado === "subiendo" || x.estado === "confirmando",
+    (x) => x.estado === "preparando" || x.estado === "subiendo" || x.estado === "confirmando",
   ).length;
   const completados = cola.filter((x) => x.estado === "listo").length;
 
@@ -345,10 +355,11 @@ export function PanelSubidaArchivos({ proyectoId }: { proyectoId: string }) {
 
               <ul className="space-y-2">
                 {cola.map((item) => {
-                  const bloqueado =
+                  const activoItem =
+                    item.estado === "preparando" ||
                     item.estado === "subiendo" ||
-                    item.estado === "confirmando" ||
-                    item.estado === "listo";
+                    item.estado === "confirmando";
+                  const bloqueado = activoItem || item.estado === "listo";
                   return (
                     <li
                       key={item.id}
@@ -395,7 +406,7 @@ export function PanelSubidaArchivos({ proyectoId }: { proyectoId: string }) {
                             </Boton>
                           )}
 
-                          {(item.estado === "subiendo" || item.estado === "confirmando") && (
+                          {activoItem && (
                             <Boton
                               variante="secundario"
                               className="px-2.5 py-1 text-xs"
@@ -405,7 +416,7 @@ export function PanelSubidaArchivos({ proyectoId }: { proyectoId: string }) {
                             </Boton>
                           )}
 
-                          {item.estado !== "subiendo" && item.estado !== "confirmando" && (
+                          {!activoItem && (
                             <button
                               type="button"
                               aria-label={`Quitar ${item.archivo.name}`}
@@ -418,7 +429,7 @@ export function PanelSubidaArchivos({ proyectoId }: { proyectoId: string }) {
                         </div>
                       </div>
 
-                      {(item.estado === "subiendo" || item.estado === "confirmando") && (
+                      {activoItem && (
                         <div
                           className="space-y-1"
                           role="progressbar"
@@ -428,9 +439,15 @@ export function PanelSubidaArchivos({ proyectoId }: { proyectoId: string }) {
                         >
                           <div className="flex justify-between text-xs text-zinc-500">
                             <span>
-                              {item.estado === "confirmando"
-                                ? "Verificando archivo en el servidor…"
-                                : `${formatearTamano(item.cargados)} de ${formatearTamano(item.archivo.size)}`}
+                              {item.estado === "preparando"
+                                ? "Conectando y preparando subida…"
+                                : item.estado === "confirmando"
+                                  ? "Verificando archivo en el servidor…"
+                                  : `${formatearTamano(item.cargados)} de ${formatearTamano(item.archivo.size)}${
+                                      item.velocidadBps > 0
+                                        ? ` · ${formatearTamano(item.velocidadBps)}/s`
+                                        : ""
+                                    }`}
                             </span>
                             <span className="font-semibold text-brand-600 dark:text-brand-400 tabular-nums">
                               {item.progreso} %
@@ -440,9 +457,11 @@ export function PanelSubidaArchivos({ proyectoId }: { proyectoId: string }) {
                             <div
                               className={
                                 "h-full rounded-full bg-brand-500 transition-all duration-150 " +
-                                (item.estado === "confirmando" ? "animate-pulse" : "")
+                                (item.estado === "preparando" || item.estado === "confirmando"
+                                  ? "animate-pulse"
+                                  : "")
                               }
-                              style={{ width: `${Math.min(100, Math.max(3, item.progreso))}%` }}
+                              style={{ width: `${Math.min(100, Math.max(4, item.progreso))}%` }}
                             />
                           </div>
                         </div>

@@ -31,6 +31,9 @@ class PlanificarKaraokeEntrada(BaseModel):
     pausar_revision_letra: bool = True
     letra_manual: str | None = Field(default=None, max_length=25000)
     volumen_voz_guia: float = Field(default=0.0, ge=0.0, le=1.0)
+    solo_subtitulos: bool = False
+    mantener_video_original: bool = False
+    transcribir_desde: Literal["original", "voz_separada"] = "original"
     estilo: EstiloKaraokeEntrada = Field(default_factory=EstiloKaraokeEntrada)
 
 

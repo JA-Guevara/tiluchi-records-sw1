@@ -62,6 +62,18 @@ class PasoSepararVoz:
     def ejecutar(self, contexto: Any) -> None:
         contexto.verificar_cancelado()
         audio_id = str(contexto.entrada["audio_activo_id"])
+        if bool(contexto.entrada.get("solo_subtitulos", False)):
+            contexto.estado_intermedio.update(
+                {
+                    "audio_base_activo_id": audio_id,
+                    "solo_subtitulos": True,
+                }
+            )
+            contexto.reportar_progreso(
+                100, "Modo solo letra: se conserva la canción original sin separar voz."
+            )
+            return
+
         calidad = str(contexto.entrada.get("calidad_separacion", "alta"))
         activo, audio_bytes = activos_api.leer_bytes_activo(audio_id)
 
@@ -84,7 +96,11 @@ class PasoSepararVoz:
             tipo_mime="audio/wav",
             contenido=pistas.voz_bytes,
             duracion_segundos=activo.duracion_segundos,
-            metadatos={"modelo": pistas.modelo_usado, "respaldo_usado": uso_respaldo},
+            metadatos={
+                "modelo": pistas.modelo_usado,
+                "respaldo_usado": uso_respaldo,
+                "origen_activo_id": audio_id,
+            },
         )
         inst_dto = activos_api.crear_activo_generado(
             proyecto_id=contexto.proyecto_id,
@@ -94,7 +110,11 @@ class PasoSepararVoz:
             tipo_mime="audio/wav",
             contenido=pistas.instrumental_bytes,
             duracion_segundos=activo.duracion_segundos,
-            metadatos={"modelo": pistas.modelo_usado, "respaldo_usado": uso_respaldo},
+            metadatos={
+                "modelo": pistas.modelo_usado,
+                "respaldo_usado": uso_respaldo,
+                "origen_activo_id": audio_id,
+            },
         )
         contexto.estado_intermedio.update(
             {
@@ -125,24 +145,32 @@ class PasoTranscribirYAlinear:
 
     def ejecutar(self, contexto: Any) -> None:
         contexto.verificar_cancelado()
-        voz_id = str(contexto.estado_intermedio["voz_activo_id"])
-        voz_dto, voz_bytes = activos_api.leer_bytes_activo(voz_id)
+        fuente = str(contexto.entrada.get("transcribir_desde", "original"))
+        solo_subtitulos = bool(contexto.entrada.get("solo_subtitulos", False))
+        voz_id = contexto.estado_intermedio.get("voz_activo_id")
+        if not solo_subtitulos and fuente == "voz_separada" and voz_id:
+            origen_id = str(voz_id)
+            etiqueta_fuente = "voz aislada"
+        else:
+            origen_id = str(contexto.entrada["audio_activo_id"])
+            etiqueta_fuente = "audio original completo"
+        fuente_dto, fuente_bytes = activos_api.leer_bytes_activo(origen_id)
 
         estilo = EstiloKaraoke.desde_dict(contexto.entrada.get("estilo"))
         idioma = contexto.entrada.get("idioma")
         letra_manual = contexto.entrada.get("letra_manual")
 
-        contexto.reportar_progreso(25, "Transcribiendo voz con Whisper...")
+        contexto.reportar_progreso(25, f"Transcribiendo letra desde {etiqueta_fuente} con Whisper...")
         trans = self._transcriptor.transcribir(
-            voz_dto.nombre_archivo,
-            voz_bytes,
+            fuente_dto.nombre_archivo,
+            fuente_bytes,
             idioma=idioma,
             traducir=estilo.mostrar_traduccion,
         )
         segmentos = trans.segmentos
         if letra_manual and str(letra_manual).strip():
             segmentos = alinear_letra_manual(
-                str(letra_manual), segmentos, duracion_total=voz_dto.duracion_segundos
+                str(letra_manual), segmentos, duracion_total=fuente_dto.duracion_segundos
             )
         if estilo.mostrar_traduccion and trans.segmentos_traducidos:
             segmentos = combinar_traducciones(segmentos, trans.segmentos_traducidos)
@@ -206,11 +234,17 @@ class PasoRenderizarKaraoke:
 
     def ejecutar(self, contexto: Any) -> None:
         contexto.verificar_cancelado()
-        inst_id = str(contexto.estado_intermedio["instrumental_activo_id"])
-        inst_dto, inst_bytes = activos_api.leer_bytes_activo(inst_id)
+        audio_original_id = str(contexto.entrada["audio_activo_id"])
+        solo_subtitulos = bool(contexto.entrada.get("solo_subtitulos", False))
+        pista_id = (
+            audio_original_id
+            if solo_subtitulos or not contexto.estado_intermedio.get("instrumental_activo_id")
+            else str(contexto.estado_intermedio["instrumental_activo_id"])
+        )
+        pista_dto, pista_bytes = activos_api.leer_bytes_activo(pista_id)
 
         estilo = EstiloKaraoke.desde_dict(contexto.entrada.get("estilo"))
-        vol_guia = float(contexto.entrada.get("volumen_voz_guia", 0.0))
+        vol_guia = 0.0 if solo_subtitulos else float(contexto.entrada.get("volumen_voz_guia", 0.0))
         voz_bytes: bytes | None = None
         if vol_guia > 0.01 and contexto.estado_intermedio.get("voz_activo_id"):
             _, voz_bytes = activos_api.leer_bytes_activo(
@@ -223,9 +257,14 @@ class PasoRenderizarKaraoke:
             fondo_dto, fondo_bytes = activos_api.leer_bytes_activo(estilo.fondo_activo_id)
             fondo_ext = Path(fondo_dto.nombre_archivo).suffix.lstrip(".")
 
-        contexto.reportar_progreso(30, "Renderizando video karaoke con FFmpeg...")
+        contexto.reportar_progreso(
+            30,
+            "Incrustando letra sincronizada sobre el vídeo..."
+            if solo_subtitulos
+            else "Renderizando video karaoke con FFmpeg...",
+        )
         video_bytes = self._renderizador.renderizar_video_karaoke(
-            instrumental_bytes=inst_bytes,
+            instrumental_bytes=pista_bytes,
             subtitulos_ass=str(contexto.estado_intermedio.get("subtitulos_ass", "")),
             estilo=estilo,
             voz_guia_bytes=voz_bytes,
@@ -233,25 +272,37 @@ class PasoRenderizarKaraoke:
             fondo_bytes=fondo_bytes,
             fondo_extension=fondo_ext,
         )
-        base = Path(inst_dto.nombre_archivo).stem.replace("_instrumental", "")
+        base = Path(pista_dto.nombre_archivo).stem.replace("_instrumental", "")
+        sufijo = "con_letra" if solo_subtitulos else "karaoke"
         video_dto = activos_api.crear_activo_generado(
             proyecto_id=contexto.proyecto_id,
             usuario_id=contexto.usuario_id,
             tipo=MediaAssetKind.KARAOKE_VIDEO,
-            nombre_archivo=f"{base}_karaoke.mp4",
+            nombre_archivo=f"{base}_{sufijo}.mp4",
             tipo_mime="video/mp4",
             contenido=video_bytes,
-            duracion_segundos=inst_dto.duracion_segundos,
-            metadatos={"estilo": estilo.a_dict(), "volumen_voz_guia": vol_guia},
+            duracion_segundos=pista_dto.duracion_segundos,
+            metadatos={
+                "estilo": estilo.a_dict(),
+                "volumen_voz_guia": vol_guia,
+                "solo_subtitulos": solo_subtitulos,
+                "mantener_video_original": bool(
+                    contexto.entrada.get("mantener_video_original", False)
+                ),
+                "origen_activo_id": audio_original_id,
+            },
         )
         contexto.resultado.update(
             {
                 "karaoke_video_activo_id": video_dto.id,
-                "instrumental_activo_id": inst_id,
+                "instrumental_activo_id": contexto.estado_intermedio.get("instrumental_activo_id"),
                 "voz_activo_id": contexto.estado_intermedio.get("voz_activo_id"),
+                "solo_subtitulos": solo_subtitulos,
             }
         )
-        contexto.reportar_progreso(100, "Video karaoke listo.")
+        contexto.reportar_progreso(
+            100, "Vídeo con letra listo." if solo_subtitulos else "Video karaoke listo."
+        )
 
 
 class FlujoSeparacionAudio:
@@ -307,7 +358,7 @@ class FlujoKaraoke:
         audio_id = str(entrada.get("audio_activo_id", "")).strip()
         if not audio_id:
             raise ValidationError("Se requiere audio_activo_id.", code="AUDIO_REQUIRED")
-        activos_api.obtener_activo_listo(
+        activo_fuente = activos_api.obtener_activo_listo(
             audio_id,
             proyecto_id=proyecto_id,
             usuario_id=usuario_id,
@@ -317,13 +368,28 @@ class FlujoKaraoke:
         if calidad not in {"alta", "rapida"}:
             raise ValidationError("calidad_separacion debe ser 'alta' o 'rapida'.")
 
-        estilo = EstiloKaraoke.desde_dict(entrada.get("estilo"))
+        solo_subtitulos = bool(entrada.get("solo_subtitulos", False))
+        mantener_video_original = bool(entrada.get("mantener_video_original", False))
+        transcribir_desde = str(entrada.get("transcribir_desde", "original"))
+        if transcribir_desde not in {"original", "voz_separada"}:
+            raise ValidationError("transcribir_desde debe ser 'original' o 'voz_separada'.")
+
+        estilo_raw = dict(entrada.get("estilo") or {})
+        if mantener_video_original and activo_fuente.tipo == MediaAssetKind.ORIGINAL_VIDEO:
+            estilo_raw["tipo_fondo"] = "video"
+            estilo_raw["fondo_activo_id"] = audio_id
+
+        estilo = EstiloKaraoke.desde_dict(estilo_raw)
         refs = [audio_id]
-        if estilo.fondo_activo_id:
+        if estilo.fondo_activo_id and estilo.fondo_activo_id != audio_id:
             tipos_fondo = (
                 {MediaAssetKind.PROJECT_COVER_IMAGE, MediaAssetKind.STORYBOARD_SCENE_IMAGE}
                 if estilo.tipo_fondo == "imagen"
-                else {MediaAssetKind.ORIGINAL_VIDEO, MediaAssetKind.VIDEO_CLIP}
+                else {
+                    MediaAssetKind.ORIGINAL_VIDEO,
+                    MediaAssetKind.VIDEO_CLIP,
+                    MediaAssetKind.FINAL_VIDEOCLIP,
+                }
             )
             activos_api.obtener_activo_listo(
                 estilo.fondo_activo_id,
@@ -344,6 +410,9 @@ class FlujoKaraoke:
             "pausar_revision_letra": bool(entrada.get("pausar_revision_letra", True)),
             "letra_manual": entrada.get("letra_manual"),
             "volumen_voz_guia": vol_guia,
+            "solo_subtitulos": solo_subtitulos,
+            "mantener_video_original": mantener_video_original,
+            "transcribir_desde": transcribir_desde,
             "estilo": estilo.a_dict(),
         }
         return validada, refs

@@ -15,7 +15,12 @@ export async function subirActivoDirecto(
   }: {
     archivo: File;
     tipo: TipoActivo;
-    progreso?: (porcentaje: number, cargados?: number, total?: number) => void;
+    progreso?: (
+      porcentaje: number,
+      cargados?: number,
+      total?: number,
+      velocidadBps?: number,
+    ) => void;
     senal?: AbortSignal;
   },
 ) {
@@ -56,7 +61,7 @@ export const useSubirActivo = (proyecto_id: string) =>
     (datos: {
       archivo: File;
       tipo: TipoActivo;
-      progreso?: (n: number, cargados?: number, total?: number) => void;
+      progreso?: (n: number, cargados?: number, total?: number, velocidadBps?: number) => void;
       senal?: AbortSignal;
     }) => subirActivoDirecto(proyecto_id, datos),
     [["archivos", proyecto_id], ["proyectos"]],

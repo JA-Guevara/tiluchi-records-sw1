@@ -23,15 +23,27 @@ class FasterWhisperTranscriptionProvider:
 
     def transcribe(self, audio_path: str, translate: bool = False, language: Optional[str] = None) -> Dict:
         model = self._get_model()
+        # Ajuste orientado a canto: temperaturas con respaldo y umbrales menos estrictos
+        # para no descartar versos suaves ni voces melódicas.
+        prompt_canto = (
+            "Letra completa de canción cantada en español."
+            if (language or "").lower().startswith("es")
+            else "Full sung song lyrics."
+        )
         original_segments, info = model.transcribe(
             audio_path,
             task="transcribe",
             language=language or None,
             beam_size=5,
-            temperature=0,
+            best_of=5,
+            temperature=(0.0, 0.2, 0.4, 0.6),
             word_timestamps=True,
             condition_on_previous_text=False,
             vad_filter=False,
+            no_speech_threshold=0.85,
+            log_prob_threshold=-1.5,
+            compression_ratio_threshold=2.6,
+            initial_prompt=prompt_canto,
         )
         original = self._materialize(original_segments)
         language = str(getattr(info, "language", "") or "unknown")

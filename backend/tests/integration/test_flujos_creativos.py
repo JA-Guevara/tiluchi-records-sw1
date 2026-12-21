@@ -444,3 +444,49 @@ def test_videoclip_automatico_guarda_solo_entrega_final_y_limpia_intermedios(
     assert "foto_banda.png" in nombres  # La foto subida por el usuario nunca se elimina
     assert len(activos) == 3  # audio original + foto propia + videoclip final
 
+
+def test_karaoke_solo_letra_con_video_original_sin_separar_voz(fabrica_entorno) -> None:
+    ent = fabrica_entorno()
+    c = ent.client
+    headers, _ = registrar_y_autenticar(c, correo="lyric@tiluchi.com")
+    proy = c.post("/api/v1/proyectos", headers=headers, json={"titulo": "Lyric Video"}).json()
+    video = subir_activo_completo(
+        c,
+        headers,
+        proy["id"],
+        tipo="ORIGINAL_VIDEO",
+        nombre_archivo="tema_oficial.mp4",
+        tipo_mime="video/mp4",
+        contenido=construir_wav_prueba(3.0),
+        duracion_segundos=3.0,
+    )
+
+    resp = c.post(
+        f"/api/v1/proyectos/{proy['id']}/karaoke",
+        headers=headers,
+        json={
+            "audio_activo_id": video["id"],
+            "pausar_revision_letra": False,
+            "solo_subtitulos": True,
+            "mantener_video_original": True,
+            "transcribir_desde": "original",
+        },
+    )
+    assert resp.status_code == 201
+    proc_id = resp.json()["proceso_id"]
+    assert ejecutar_ciclo_unico() is True
+    assert ent.separador.modelos_invocados == []  # No separa voz cuando es solo letra
+
+    det = c.get(f"/api/v1/procesos/{proc_id}", headers=headers).json()
+    assert det["estado"] == "COMPLETED"
+    assert det["resultado"]["solo_subtitulos"] is True
+    assert det["resultado"]["instrumental_activo_id"] is None
+    assert det["entrada"]["estilo"]["tipo_fondo"] == "video"
+    assert det["entrada"]["estilo"]["fondo_activo_id"] == video["id"]
+
+    activos = c.get(f"/api/v1/proyectos/{proy['id']}/activos", headers=headers).json()
+    nombres = [a["nombre_archivo"] for a in activos]
+    assert "tema_oficial_con_letra.mp4" in nombres
+    assert len(activos) == 2  # solo video original + video final con letra
+
+

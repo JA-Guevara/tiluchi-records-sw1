@@ -13,7 +13,7 @@ export function urlFirmada(url: string): string {
 export function subirFirmado(
   url: string,
   archivo: File,
-  progreso?: (porcentaje: number, cargados?: number, total?: number) => void,
+  progreso?: (porcentaje: number, cargados?: number, total?: number, velocidadBps?: number) => void,
   senal?: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -22,6 +22,7 @@ export function subirFirmado(
       return;
     }
     const xhr = new XMLHttpRequest();
+    const inicioMs = performance.now();
     let ultimoPct = -1;
     let ultimoTick = 0;
 
@@ -38,7 +39,8 @@ export function subirFirmado(
       if (pct === 100 || (pct !== ultimoPct && ahora - ultimoTick >= 120)) {
         ultimoPct = pct;
         ultimoTick = ahora;
-        progreso(pct, e.loaded, e.total);
+        const seg = Math.max(0.2, (ahora - inicioMs) / 1000);
+        progreso(pct, e.loaded, e.total, e.loaded / seg);
       }
     };
     xhr.onload = () => {

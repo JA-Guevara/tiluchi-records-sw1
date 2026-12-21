@@ -1,5 +1,5 @@
 /**
- * Utilidades puras de presentación para la biblioteca multimedia (MED-01, MED-04).
+ * Utilidades puras de presentación y agrupación en álbumes para la biblioteca multimedia.
  * TypeScript puro: sin React ni llamadas de red.
  */
 
@@ -45,6 +45,18 @@ const TIPOS_INTERMEDIOS_IA = new Set([
   "FACE_SWAP_PREVIEW_IMAGE",
   "FACE_SWAP_PREVIEW",
 ]);
+
+const PRIORIDAD_PROTAGONISTA: Record<string, number> = {
+  FINAL_VIDEOCLIP: 6,
+  KARAOKE_PERFORMANCE_VIDEO: 5,
+  FINAL_MIX: 5,
+  KARAOKE_VIDEO: 4,
+  FACE_SWAP_RESULT_VIDEO: 4,
+  ORIGINAL_VIDEO: 3,
+  ORIGINAL_AUDIO: 3,
+  INSTRUMENTAL_STEM: 2,
+  VOCAL_STEM: 2,
+};
 
 export function etiquetaTipoActivo(tipo: string): string {
   return ETIQUETAS_TIPO[tipo] ?? tipo;
@@ -99,4 +111,84 @@ export function formatearDuracion(segundos?: number | null): string | null {
   const min = Math.floor(segundos / 60);
   const seg = Math.round(segundos % 60);
   return `${min}:${String(seg).padStart(2, "0")}`;
+}
+
+/** Extrae la clave común de una canción quitando extensión y sufijos técnicos (_karaoke, _instrumental, _voz, etc.). */
+export function claveBaseCancion(nombre: string): string {
+  const sinExt = nombre.replace(/\.[^.]+$/, "");
+  const sinSufijos = sinExt.replace(
+    /(_+(?:karaoke|con_letra|videoclip|final|instrumental|voz|ia|swap_sin_marca))$/i,
+    "",
+  );
+  return sinSufijos
+    .replace(/[_\s]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .toLowerCase();
+}
+
+export function tituloLegibleCancion(nombre: string): string {
+  const sinExt = nombre.replace(/\.[^.]+$/, "");
+  const sinSufijos = sinExt.replace(
+    /(_+(?:karaoke|con_letra|videoclip|final|instrumental|voz|ia|swap_sin_marca))$/i,
+    "",
+  );
+  return sinSufijos.replace(/_+/g, " ").replace(/\s+/g, " ").trim() || nombre;
+}
+
+export interface ActivoAgrupable {
+  id: string;
+  tipo: string;
+  origen: string;
+  nombre_archivo: string;
+  creado_en: string;
+  metadatos?: Record<string, unknown> | null;
+}
+
+export interface AlbumProduccion<T extends ActivoAgrupable> {
+  clave: string;
+  titulo: string;
+  principal: T;
+  seguimiento: T[];
+}
+
+/**
+ * Agrupa los archivos derivados de una misma canción/vídeo en una sola tarjeta tipo álbum:
+ * arriba la entrega final protagonista y dentro las pistas/seguimiento (original, instrumental, voz, etc.).
+ */
+export function agruparEnAlbumes<T extends ActivoAgrupable>(activos: T[]): AlbumProduccion<T>[] {
+  const porId = new Map(activos.map((a) => [a.id, a]));
+  const grupos = new Map<string, T[]>();
+
+  for (const a of activos) {
+    const origenId =
+      typeof a.metadatos?.origen_activo_id === "string" ? a.metadatos.origen_activo_id : null;
+    const padre = origenId ? porId.get(origenId) : null;
+    const clave = padre
+      ? claveBaseCancion(padre.nombre_archivo) || padre.id
+      : claveBaseCancion(a.nombre_archivo) || a.id;
+    const lista = grupos.get(clave);
+    if (lista) lista.push(a);
+    else grupos.set(clave, [a]);
+  }
+
+  const albumes: AlbumProduccion<T>[] = [];
+  for (const [clave, items] of grupos.entries()) {
+    const ordenados = [...items].sort((a, b) => {
+      const pa = PRIORIDAD_PROTAGONISTA[a.tipo] ?? 1;
+      const pb = PRIORIDAD_PROTAGONISTA[b.tipo] ?? 1;
+      if (pb !== pa) return pb - pa;
+      return Date.parse(b.creado_en) - Date.parse(a.creado_en);
+    });
+    const [principal, ...seguimiento] = ordenados;
+    albumes.push({
+      clave,
+      titulo: tituloLegibleCancion(principal.nombre_archivo),
+      principal,
+      seguimiento,
+    });
+  }
+
+  return albumes.sort(
+    (a, b) => Date.parse(b.principal.creado_en) - Date.parse(a.principal.creado_en),
+  );
 }

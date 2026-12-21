@@ -6083,6 +6083,25 @@
             "title": "Volumen Voz Guia",
             "default": 0.0
           },
+          "solo_subtitulos": {
+            "type": "boolean",
+            "title": "Solo Subtitulos",
+            "default": false
+          },
+          "mantener_video_original": {
+            "type": "boolean",
+            "title": "Mantener Video Original",
+            "default": false
+          },
+          "transcribir_desde": {
+            "type": "string",
+            "enum": [
+              "original",
+              "voz_separada"
+            ],
+            "title": "Transcribir Desde",
+            "default": "original"
+          },
           "estilo": {
             "$ref": "#/components/schemas/EstiloKaraokeEntrada"
           }

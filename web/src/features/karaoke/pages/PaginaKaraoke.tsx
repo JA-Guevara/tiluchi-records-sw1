@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router";
 import { Disc3, Mic, Sparkles, SplitSquareVertical } from "lucide-react";
-import { ActivoSelector } from "@/features/archivos";
+import { ActivoSelector, useArchivos } from "@/features/archivos";
 import { ProcesoPanel } from "@/features/procesos";
 import { mensajeParaUsuario } from "@/shared/api/errores";
 import {
@@ -30,8 +30,14 @@ import {
 } from "../model/plantillas";
 
 const audioTipos = ["ORIGINAL_AUDIO", "ORIGINAL_VIDEO"];
-const PASOS_KARAOKE = ["Canción", "Letra y guía", "Estilo y vista previa", "Confirmar"] as const;
+const PASOS_KARAOKE = [
+  "Canción y modo",
+  "Letra y voz",
+  "Estilo y vista previa",
+  "Confirmar",
+] as const;
 type PestanaKaraoke = "crear" | "separar" | "cantar";
+type ModoProduccionKaraoke = "karaoke_video" | "solo_letra" | "karaoke_nuevo";
 
 export function PaginaKaraoke() {
   const id = useParams().proyectoId ?? "";
@@ -40,6 +46,8 @@ export function PaginaKaraoke() {
   const [proceso, setProceso] = useState("");
   const [paso, setPaso] = useState(0);
   const [audioId, setAudioId] = useState("");
+  const [modoProduccion, setModoProduccion] = useState<ModoProduccionKaraoke>("karaoke_video");
+  const [transcribirDesde, setTranscribirDesde] = useState<"original" | "voz_separada">("original");
   const [calidad, setCalidad] = useState<"alta" | "rapida">("alta");
   const [idioma, setIdioma] = useState("es");
   const [pausarRevision, setPausarRevision] = useState(false);
@@ -53,10 +61,17 @@ export function PaginaKaraoke() {
   const [volPista, setVolPista] = useState(0.85);
   const [errorWizard, setErrorWizard] = useState("");
 
+  const archivos = useArchivos(id);
   const separar = useSeparar(id);
   const karaoke = useKaraoke(id);
   const mezcla = useMezcla(id);
   const toast = useToast();
+
+  const activoSeleccionado = archivos.data?.find((a) => a.id === audioId);
+  const esVideoOriginal = activoSeleccionado?.tipo === "ORIGINAL_VIDEO";
+  const soloSubtitulos = modoProduccion === "solo_letra";
+  const mantenerVideo =
+    esVideoOriginal && (modoProduccion === "karaoke_video" || modoProduccion === "solo_letra");
 
   // UI-06: borrador automático de la letra manual por proyecto.
   useEffect(() => {
@@ -83,13 +98,16 @@ export function PaginaKaraoke() {
         idioma: idioma.trim() || null,
         pausar_revision_letra: pausarRevision,
         letra_manual: letraManual.trim() || null,
-        volumen_voz_guia: vozGuia,
+        volumen_voz_guia: soloSubtitulos ? 0 : vozGuia,
+        solo_subtitulos: soloSubtitulos,
+        mantener_video_original: mantenerVideo,
+        transcribir_desde: soloSubtitulos ? "original" : transcribirDesde,
         estilo,
       });
       setProceso(p.proceso_id);
       sessionStorage.removeItem(claveBorrador);
       toast.exito(
-        "Karaoke enviado a la cola",
+        soloSubtitulos ? "Vídeo con letra enviado a la cola" : "Karaoke enviado a la cola",
         pausarRevision ? "Te avisaremos cuando la letra esté lista para revisar." : undefined,
       );
     } catch (e) {
@@ -165,30 +183,68 @@ export function PaginaKaraoke() {
               <ActivoSelector
                 proyectoId={id}
                 nombre="audio_karaoke"
-                etiqueta="Canción para karaoke"
+                etiqueta="Canción o vídeo musical"
                 tipos={audioTipos}
                 seleccion={audioId}
                 cambiar={setAudioId}
               />
-              <div className="space-y-2" role="radiogroup" aria-label="Calidad de separación">
+
+              <div className="space-y-2" role="radiogroup" aria-label="Modo de producción">
                 <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                  Calidad de la pista instrumental
+                  ¿Cómo quieres generar tu vídeo?
                 </p>
-                <div className="grid sm:grid-cols-2 gap-3">
+                <div className="grid sm:grid-cols-3 gap-3">
                   <TarjetaOpcion
-                    titulo="Máxima calidad (recomendado)"
-                    descripcion="Separa la voz con mayor limpieza y menos eco."
-                    seleccionada={calidad === "alta"}
-                    alElegir={() => setCalidad("alta")}
+                    titulo={
+                      esVideoOriginal
+                        ? "Karaoke sobre tu vídeo original"
+                        : "Karaoke clásico (recomendado)"
+                    }
+                    descripcion={
+                      esVideoOriginal
+                        ? "Mantiene el vídeo musical original, quita la voz y sincroniza la letra encima."
+                        : "Quita la voz y genera el vídeo karaoke con subtítulos sincronizados."
+                    }
+                    seleccionada={modoProduccion === "karaoke_video"}
+                    alElegir={() => setModoProduccion("karaoke_video")}
                   />
                   <TarjetaOpcion
-                    titulo="Rápido"
-                    descripcion="Ideal para pruebas rápidas o borradores."
-                    seleccionada={calidad === "rapida"}
-                    alElegir={() => setCalidad("rapida")}
+                    titulo="Solo ponerle letra (sin quitar voz)"
+                    descripcion="Conserva el audio y vídeo originales intactos y agrega la letra sincronizada encima."
+                    seleccionada={modoProduccion === "solo_letra"}
+                    alElegir={() => setModoProduccion("solo_letra")}
+                  />
+                  <TarjetaOpcion
+                    titulo="Karaoke con fondo nuevo"
+                    descripcion="Quita la voz y crea un fondo visual nuevo (color, imagen o vídeo elegido en el paso 3)."
+                    seleccionada={modoProduccion === "karaoke_nuevo"}
+                    alElegir={() => setModoProduccion("karaoke_nuevo")}
                   />
                 </div>
               </div>
+
+              {!soloSubtitulos && (
+                <div className="space-y-2" role="radiogroup" aria-label="Calidad de separación">
+                  <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    Calidad de la pista instrumental
+                  </p>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <TarjetaOpcion
+                      titulo="Máxima calidad (recomendado)"
+                      descripcion="Separa la voz con mayor limpieza y menos eco."
+                      seleccionada={calidad === "alta"}
+                      alElegir={() => setCalidad("alta")}
+                    />
+                    <TarjetaOpcion
+                      titulo="Rápido"
+                      descripcion="Ideal para pruebas rápidas o borradores."
+                      seleccionada={calidad === "rapida"}
+                      alElegir={() => setCalidad("rapida")}
+                    />
+                  </div>
+                </div>
+              )}
+
               <Selector
                 etiqueta="Idioma de la letra"
                 value={idioma}
@@ -206,6 +262,32 @@ export function PaginaKaraoke() {
 
           {paso === 1 && (
             <div className="space-y-4 animate-aparecer">
+              {!soloSubtitulos && (
+                <div
+                  className="space-y-2"
+                  role="radiogroup"
+                  aria-label="Fuente para reconocer la letra"
+                >
+                  <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    Reconocimiento de la letra (Whisper IA)
+                  </p>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <TarjetaOpcion
+                      titulo="Canción original antes de quitar voz (recomendado)"
+                      descripcion="Reconoce versos suaves y coros completos sin que la separación recorte palabras."
+                      seleccionada={transcribirDesde === "original"}
+                      alElegir={() => setTranscribirDesde("original")}
+                    />
+                    <TarjetaOpcion
+                      titulo="Solo voz aislada"
+                      descripcion="Úsalo únicamente si los instrumentos tapan demasiado al cantante."
+                      seleccionada={transcribirDesde === "voz_separada"}
+                      alElegir={() => setTranscribirDesde("voz_separada")}
+                    />
+                  </div>
+                </div>
+              )}
+
               <label className="flex items-start gap-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 text-sm cursor-pointer">
                 <input
                   type="checkbox"
@@ -221,26 +303,30 @@ export function PaginaKaraoke() {
                   </span>
                 </span>
               </label>
-              <label className="block space-y-1.5 text-sm font-medium">
-                <span className="flex justify-between">
-                  <span>Voz guía de apoyo</span>
-                  <span className="text-brand-600 dark:text-brand-400">
-                    {Math.round(vozGuia * 100)} %
+
+              {!soloSubtitulos && (
+                <label className="block space-y-1.5 text-sm font-medium">
+                  <span className="flex justify-between">
+                    <span>Voz guía de apoyo</span>
+                    <span className="text-brand-600 dark:text-brand-400">
+                      {Math.round(vozGuia * 100)} %
+                    </span>
                   </span>
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={vozGuia}
-                  onChange={(e) => setVozGuia(Number(e.target.value))}
-                  className="w-full accent-brand-500"
-                />
-                <span className="block text-xs font-normal text-zinc-500">
-                  0 % deja solo instrumental; 15–25 % mantiene una voz suave de referencia.
-                </span>
-              </label>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={vozGuia}
+                    onChange={(e) => setVozGuia(Number(e.target.value))}
+                    className="w-full accent-brand-500"
+                  />
+                  <span className="block text-xs font-normal text-zinc-500">
+                    0 % deja solo instrumental; 15–25 % mantiene una voz suave de referencia.
+                  </span>
+                </label>
+              )}
+
               <label className="block space-y-1.5 text-sm font-medium">
                 <span>Pegar letra correcta (opcional)</span>
                 <textarea
@@ -256,6 +342,13 @@ export function PaginaKaraoke() {
 
           {paso === 2 && (
             <div className="space-y-4 animate-aparecer">
+              {mantenerVideo && (
+                <Aviso>
+                  Se conservará tu vídeo musical original (
+                  <strong>{activoSeleccionado?.nombre_archivo}</strong>) como fondo con los
+                  subtítulos sincronizados encima.
+                </Aviso>
+              )}
               <div
                 className="grid sm:grid-cols-3 gap-2.5"
                 role="radiogroup"
@@ -353,7 +446,12 @@ export function PaginaKaraoke() {
                         requerido={false}
                         seleccion={estilo.fondo_activo_id ?? ""}
                         cambiar={(v) => setEstilo({ ...estilo, fondo_activo_id: v || null })}
-                        tipos={["PROJECT_COVER_IMAGE", "STORYBOARD_SCENE_IMAGE", "ORIGINAL_VIDEO"]}
+                        tipos={[
+                          "PROJECT_COVER_IMAGE",
+                          "STORYBOARD_SCENE_IMAGE",
+                          "ORIGINAL_VIDEO",
+                          "FINAL_VIDEOCLIP",
+                        ]}
                       />
                     </div>
                   )}
@@ -394,15 +492,31 @@ export function PaginaKaraoke() {
             <div className="space-y-4 animate-aparecer">
               <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-4 text-sm space-y-1.5">
                 <p>
-                  <strong>Calidad:</strong>{" "}
-                  {calidad === "alta" ? "Máxima calidad (recomendado)" : "Rápido"}
+                  <strong>Modo:</strong>{" "}
+                  {soloSubtitulos
+                    ? mantenerVideo
+                      ? "Solo ponerle letra sobre tu vídeo original (sin quitar voz)"
+                      : "Solo ponerle letra (sin quitar voz)"
+                    : mantenerVideo
+                      ? "Karaoke sobre tu vídeo musical original"
+                      : "Karaoke con fondo nuevo"}
                 </p>
                 <p>
-                  <strong>Revisión de letra:</strong>{" "}
-                  {pausarRevision ? "Sí, pausar antes del vídeo" : "Automática sin pausa"}
+                  <strong>Reconocimiento de letra:</strong>{" "}
+                  {soloSubtitulos || transcribirDesde === "original"
+                    ? "Audio original completo (recomendado)"
+                    : "Voz aislada"}{" "}
+                  · <strong>Revisión:</strong>{" "}
+                  {pausarRevision ? "Pausar antes del vídeo" : "Automática sin pausa"}
                 </p>
                 <p>
-                  <strong>Voz guía:</strong> {Math.round(vozGuia * 100)} % ·{" "}
+                  {!soloSubtitulos && (
+                    <>
+                      <strong>Separación:</strong>{" "}
+                      {calidad === "alta" ? "Máxima calidad" : "Rápido"} ·{" "}
+                      <strong>Voz guía:</strong> {Math.round(vozGuia * 100)} % ·{" "}
+                    </>
+                  )}
                   <strong>Plantilla:</strong> {obtenerPlantilla(plantillaId).nombre}
                 </p>
               </div>

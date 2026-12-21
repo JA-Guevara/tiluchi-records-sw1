@@ -145,6 +145,7 @@ class PasoAplicarMarcaAguaIA:
                 "modelo": contexto.estado_intermedio.get("modelo_usado"),
                 "consentimiento_id": contexto.entrada["consentimiento_id"],
                 "rostros_reemplazados": len(contexto.entrada["pares"]),
+                "origen_activo_id": str(contexto.entrada["video_activo_id"]),
             },
         )
         # Eliminar el video intermedio sin marca para que nunca quede accesible (RF-44 + RNF-06)
