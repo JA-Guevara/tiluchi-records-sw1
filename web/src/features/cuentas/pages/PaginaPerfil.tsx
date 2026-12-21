@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Bell, Lock, User } from "lucide-react";
 import {
   Campo,
@@ -28,7 +28,12 @@ export function PaginaPerfil() {
   const { salir, refrescar } = useSesion();
   const toast = useToast();
   const navegar = useNavigate();
-  const [pestana, setPestana] = useState<PestanaPerfil>("cuenta");
+  const [parametros, setParametros] = useSearchParams();
+  const tabUrl = parametros.get("tab");
+  const pestana: PestanaPerfil =
+    tabUrl === "notificaciones" || tabUrl === "seguridad" ? tabUrl : "cuenta";
+  const elegirPestana = (clave: PestanaPerfil) =>
+    setParametros(clave === "cuenta" ? {} : { tab: clave }, { replace: true });
   const [passwordEliminar, setPasswordEliminar] = useState("");
   const [confirmarEliminar, setConfirmarEliminar] = useState(false);
 
@@ -58,7 +63,7 @@ export function PaginaPerfil() {
               type="button"
               role="tab"
               aria-selected={activa}
-              onClick={() => setPestana(clave)}
+              onClick={() => elegirPestana(clave)}
               className={
                 "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition " +
                 (activa

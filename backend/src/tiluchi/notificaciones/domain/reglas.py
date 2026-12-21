@@ -172,6 +172,7 @@ def mensaje_de(aviso: Aviso) -> MensajePush:
         cuerpo=aviso.cuerpo,
         enlace=aviso.enlace,
         urgente=aviso.tipo in TIPOS_URGENTES,
+        proceso_id=aviso.proceso_id,
     )
 
 

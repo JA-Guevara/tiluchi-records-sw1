@@ -96,10 +96,10 @@ def test_respuestas_de_fcm_se_clasifican():
 
 def test_fcm_sin_archivo_queda_apagado_y_arma_el_mensaje_para_android(tmp_path):
     assert not CanalFCM(str(tmp_path / "no-existe.json")).habilitado()
-    mensaje = MensajePush("a1", TipoAviso.REVISION_PENDIENTE, "Para revisar: Karaoke", "Revisa la letra", "/x", True)
+    mensaje = MensajePush("a1", TipoAviso.REVISION_PENDIENTE, "Para revisar: Karaoke", "Revisa la letra", "/x", True, "p9")
     cuerpo = CanalFCM("").construir_mensaje("tok", mensaje)["message"]
     assert cuerpo["token"] == "tok" and cuerpo["android"]["priority"] == "HIGH"
-    assert cuerpo["data"] == {"aviso_id": "a1", "tipo": "REVISION_PENDIENTE", "enlace": "/x"}
+    assert cuerpo["data"] == {"aviso_id": "a1", "tipo": "REVISION_PENDIENTE", "enlace": "/x", "proceso_id": "p9"}
 
 
 def test_claves_vapid_validas_firman_y_cifran_sin_salir_a_internet(tmp_path):

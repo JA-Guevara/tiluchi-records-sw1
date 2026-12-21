@@ -97,9 +97,21 @@ export async function desactivarPush(): Promise<void> {
   }
 }
 
-/** Si el navegador ya tiene permiso y suscripción, la vuelve a asociar al usuario actual. */
+/** Si el navegador ya tiene permiso y suscripción, la vuelve a asociar y renueva la clave si cambió. */
 export async function sincronizarPush(): Promise<void> {
   if (!navegadorSoportaPush() || Notification.permission !== "granted") return;
-  const suscripcion = await suscripcionActual();
-  if (suscripcion) await registrarEnServidor(suscripcion);
+  const reg = await navigator.serviceWorker.getRegistration("/");
+  let suscripcion = (await reg?.pushManager.getSubscription()) ?? null;
+  if (!suscripcion) return;
+  const cfg = await obtenerConfiguracionPush();
+  if (!cfg.clave_publica_web_push) return;
+  const clave = claveAplicacion(cfg.clave_publica_web_push);
+  if (!mismaClave(suscripcion.options.applicationServerKey, clave) && reg) {
+    await suscripcion.unsubscribe();
+    suscripcion = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: clave,
+    });
+  }
+  await registrarEnServidor(suscripcion);
 }

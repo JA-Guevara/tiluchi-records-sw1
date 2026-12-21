@@ -89,6 +89,7 @@ class MensajePush:
     cuerpo: str
     enlace: str | None
     urgente: bool
+    proceso_id: str | None = None
 
 
 @dataclass(frozen=True)

@@ -104,3 +104,16 @@ export function calcularEstadoPush(datos: {
   if (datos.permiso === "denied") return "bloqueado";
   return datos.permiso === "granted" && datos.suscrito ? "activo" : "inactivo";
 }
+
+/** Tono visual del toast según el tipo de aviso del backend (NOT-05). */
+export function tonoDeAviso(tipo: string): "exito" | "error" | "info" {
+  if (tipo === "PROCESO_COMPLETADO") return "exito";
+  if (
+    tipo === "PROCESO_FALLIDO" ||
+    tipo === "CUENTA_BLOQUEADA" ||
+    tipo === "CONSENTIMIENTO_REVOCADO"
+  ) {
+    return "error";
+  }
+  return "info";
+}

@@ -1,7 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { cliente, exigir } from "@/shared/api/cliente";
 import { useMutacion } from "@/shared/api/mutacion";
+import type { Dto } from "@/shared/api/tipos";
+import { useToast } from "@/shared/ui";
+import { tonoDeAviso } from "../model/push";
 import { clavesNotificaciones } from "./claves";
 import { activarPush, desactivarPush, estadoPushNavegador, sincronizarPush } from "./push";
 
@@ -90,20 +93,54 @@ export const useQuitarDispositivo = () =>
   );
 
 /**
- * Mientras hay sesión: asocia este navegador al usuario (si ya dio permiso) y refresca la
- * bandeja cuando el service worker recibe un aviso con la pestaña abierta.
+ * Mientras hay sesión: asocia este navegador al usuario (si ya dio permiso), refresca la
+ * bandeja ante avisos push del service worker y muestra toasts globales al llegar avisos nuevos.
  */
-export function useAvisosEnVivo(): void {
+export function useAvisosEnVivo(avisos?: Dto<"AvisoSalida">[]): void {
   const cache = useQueryClient();
+  const toast = useToast();
+  const vistosRef = useRef<Set<string> | null>(null);
+
   useEffect(() => {
     void sincronizarPush().catch(() => undefined);
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     const alRecibir = (evento: MessageEvent) => {
-      if ((evento.data as { tipo?: string } | null)?.tipo === "tiluchi-aviso") {
-        void cache.invalidateQueries({ queryKey: clavesNotificaciones.todo });
+      const datos = evento.data as {
+        tipo?: string;
+        aviso?: { id?: string | null; tipo?: string; titulo?: string; cuerpo?: string } | null;
+      } | null;
+      if (datos?.tipo !== "tiluchi-aviso") return;
+      if (datos.aviso?.id && vistosRef.current) {
+        vistosRef.current.add(datos.aviso.id);
       }
+      if (datos.aviso?.titulo) {
+        toast.mostrar(
+          tonoDeAviso(datos.aviso.tipo ?? ""),
+          datos.aviso.titulo,
+          datos.aviso.cuerpo || undefined,
+        );
+      }
+      void cache.invalidateQueries({ queryKey: clavesNotificaciones.todo });
+      void cache.invalidateQueries({ queryKey: ["procesos"] });
+      void cache.invalidateQueries({ queryKey: ["archivos"] });
     };
     navigator.serviceWorker.addEventListener("message", alRecibir);
     return () => navigator.serviceWorker.removeEventListener("message", alRecibir);
-  }, [cache]);
+  }, [cache, toast]);
+
+  useEffect(() => {
+    if (!avisos) return;
+    if (vistosRef.current === null) {
+      vistosRef.current = new Set(avisos.map((a) => a.id));
+      return;
+    }
+    const nuevos = avisos.filter((a) => !vistosRef.current!.has(a.id));
+    for (const a of avisos) vistosRef.current.add(a.id);
+    if (nuevos.length === 0) return;
+    for (const aviso of nuevos.slice(0, 2)) {
+      toast.mostrar(tonoDeAviso(aviso.tipo), aviso.titulo, aviso.cuerpo || undefined);
+    }
+    void cache.invalidateQueries({ queryKey: ["procesos"] });
+    void cache.invalidateQueries({ queryKey: ["archivos"] });
+  }, [avisos, cache, toast]);
 }

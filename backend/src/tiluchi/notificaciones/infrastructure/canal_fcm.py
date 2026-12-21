@@ -84,6 +84,7 @@ class CanalFCM:
                     "aviso_id": mensaje.aviso_id,
                     "tipo": mensaje.tipo.value,
                     "enlace": mensaje.enlace or "/",
+                    **({"proceso_id": mensaje.proceso_id} if mensaje.proceso_id else {}),
                 },
                 "android": {
                     "priority": "HIGH" if mensaje.urgente else "NORMAL",

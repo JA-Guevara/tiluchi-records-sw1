@@ -21,9 +21,16 @@ self.addEventListener("push", (evento) => {
         lang: "es",
         data: { enlace: datos.enlace || "/" },
       });
-      // Con una pestaña abierta, la campana se actualiza sin esperar la consulta periódica.
+      // Con una pestaña abierta, la campana se actualiza al instante y muestra el aviso en vivo.
       const ventanas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const ventana of ventanas) ventana.postMessage({ tipo: "tiluchi-aviso" });
+      const aviso = {
+        id: datos.aviso_id || null,
+        tipo: datos.tipo || "AVISO",
+        titulo: datos.titulo || "TiluchiRecords",
+        cuerpo: datos.cuerpo || "",
+        enlace: datos.enlace || "/",
+      };
+      for (const ventana of ventanas) ventana.postMessage({ tipo: "tiluchi-aviso", aviso });
     })(),
   );
 });

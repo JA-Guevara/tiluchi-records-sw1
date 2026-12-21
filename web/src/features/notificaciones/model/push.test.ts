@@ -6,6 +6,7 @@ import {
   mismaClave,
   nombreNavegador,
   textoEstadoPush,
+  tonoDeAviso,
 } from "./push";
 
 const CHROME_WINDOWS =
@@ -55,5 +56,13 @@ describe("notificaciones push (lógica pura)", () => {
     expect(calcularEstadoPush({ ...base, servidorActivo: false })).toBe("sin-servidor");
     expect(calcularEstadoPush({ ...base, soportado: false })).toBe("no-soportado");
     expect(textoEstadoPush("bloqueado")).toMatch(/candado/);
+  });
+
+  it("asigna tonos de toast coherentes según el tipo de aviso", () => {
+    expect(tonoDeAviso("PROCESO_COMPLETADO")).toBe("exito");
+    expect(tonoDeAviso("PROCESO_FALLIDO")).toBe("error");
+    expect(tonoDeAviso("CONSENTIMIENTO_REVOCADO")).toBe("error");
+    expect(tonoDeAviso("REVISION_PENDIENTE")).toBe("info");
+    expect(tonoDeAviso("PRUEBA")).toBe("info");
   });
 });

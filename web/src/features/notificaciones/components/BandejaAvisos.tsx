@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
-import { Bell } from "lucide-react";
-import { Aviso, Boton, ResultadoConsulta } from "@/shared/ui";
+import { Link, useNavigate } from "react-router";
+import { Bell, BellRing } from "lucide-react";
+import { Aviso, Boton, ResultadoConsulta, useToast } from "@/shared/ui";
 import { mensajeParaUsuario } from "@/shared/api/errores";
 import {
+  useActivarPush,
   useAvisos,
   useAvisosEnVivo,
   useCantidadNoLeidos,
+  useEstadoPush,
   useLeerAviso,
   useLeerTodos,
 } from "../api/notificaciones";
@@ -16,10 +18,13 @@ export function BandejaAvisos() {
   const [error, setError] = useState("");
   const avisos = useAvisos();
   const cantidad = useCantidadNoLeidos().data?.cantidad ?? avisos.data?.length ?? 0;
+  const estadoPush = useEstadoPush();
+  const activarPush = useActivarPush();
   const leer = useLeerAviso();
   const leerTodos = useLeerTodos();
+  const toast = useToast();
   const navegar = useNavigate();
-  useAvisosEnVivo();
+  useAvisosEnVivo(avisos.data);
 
   return (
     <div className="relative">
@@ -52,6 +57,35 @@ export function BandejaAvisos() {
               </button>
             )}
           </div>
+          {estadoPush.data === "inactivo" && (
+            <div className="rounded-lg border border-brand-200 bg-brand-50/70 dark:border-brand-900 dark:bg-brand-950/40 p-2.5 text-xs space-y-2">
+              <p className="flex items-start gap-1.5 text-zinc-700 dark:text-zinc-300">
+                <BellRing
+                  size={14}
+                  className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400"
+                />
+                <span>Recibe alertas en este navegador aunque cierres esta pestaña.</span>
+              </p>
+              <Boton
+                type="button"
+                disabled={activarPush.isPending}
+                onClick={() => {
+                  setError("");
+                  void activarPush
+                    .mutateAsync()
+                    .then(() => toast.exito("Avisos activados en este navegador."))
+                    .catch((e) => setError(mensajeParaUsuario(e)));
+                }}
+              >
+                {activarPush.isPending ? "Activando..." : "Activar push en este navegador"}
+              </Boton>
+            </div>
+          )}
+          {estadoPush.data === "bloqueado" && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/30 p-2 text-xs text-zinc-700 dark:text-zinc-300">
+              Notificaciones bloqueadas en este navegador. Habilítalas desde el candado de la URL.
+            </p>
+          )}
           <ResultadoConsulta pendiente={avisos.isPending} error={avisos.error}>
             {avisos.data?.map((n) => (
               <div
@@ -92,6 +126,15 @@ export function BandejaAvisos() {
             {avisos.data?.length === 0 && <p className="text-sm">No hay avisos pendientes.</p>}
           </ResultadoConsulta>
           {error && <Aviso tono="error">{error}</Aviso>}
+          <div className="border-t border-zinc-200 dark:border-zinc-800 pt-2 flex justify-end">
+            <Link
+              to="/perfil?tab=notificaciones"
+              onClick={() => setAbierta(false)}
+              className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
+            >
+              Preferencias y dispositivos →
+            </Link>
+          </div>
         </div>
       )}
     </div>

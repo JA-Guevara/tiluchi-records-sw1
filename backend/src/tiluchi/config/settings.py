@@ -79,7 +79,7 @@ class Settings(BaseSettings):
     PUSH_HABILITADO: bool = True
     VAPID_PUBLIC_KEY: str = ""
     VAPID_PRIVATE_KEY: str = ""
-    VAPID_SUBJECT: str = "mailto:avisos@tiluchirecords.local"
+    VAPID_SUBJECT: str = "mailto:avisos@tiluchirecords.com"
     FCM_CREDENCIALES_JSON: str = ""
 
     # Seguridad y worker
