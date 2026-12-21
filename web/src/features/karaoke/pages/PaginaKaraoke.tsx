@@ -147,7 +147,7 @@ export function PaginaKaraoke() {
       </div>
 
       {pestana === "crear" && (
-        <Panel data-tour="crear-karaoke" className="space-y-5 max-w-4xl">
+        <Panel data-tour="crear-karaoke" className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-semibold text-lg">Nueva producción karaoke</h2>
@@ -586,6 +586,8 @@ export function PaginaKaraoke() {
         key={proceso}
         proyectoId={id}
         seleccion={proceso}
+        titulo="Producciones de karaoke y pistas"
+        subtitulo="Reproduce tu vídeo karaoke, escucha las pistas separadas o descarga la mezcla final."
         tipos={["AUDIO_SEPARATION", "GENERATE_KARAOKE", "GENERATE_FINAL_MIX"]}
         revision={(p) => <RevisionLetra key={p.id} proyectoId={id} proceso={p} />}
       />

@@ -65,8 +65,24 @@ export function BurbujaAsistente() {
   const finalRef = useRef<HTMLDivElement>(null);
 
   const sugerencia = useMemo<SugerenciaProactiva | null>(() => {
-    for (const a of avisos.data ?? []) {
-      if (avisosVistos.has(a.id)) continue;
+    const lista = avisos.data ?? [];
+    const resueltosProceso = new Map<string, number>();
+    const resueltosEnlace = new Map<string, number>();
+    for (const a of lista) {
+      if (a.tipo === "PROCESO_COMPLETADO" || a.tipo === "PROCESO_CANCELADO") {
+        const ts = Date.parse(a.creada_en) || 0;
+        if (a.proceso_id) {
+          resueltosProceso.set(a.proceso_id, Math.max(resueltosProceso.get(a.proceso_id) ?? 0, ts));
+        } else if (a.enlace) {
+          resueltosEnlace.set(a.enlace, Math.max(resueltosEnlace.get(a.enlace) ?? 0, ts));
+        }
+      }
+    }
+    for (const a of lista) {
+      if (a.leida_en || avisosVistos.has(a.id)) continue;
+      const ts = Date.parse(a.creada_en) || 0;
+      if (a.proceso_id && (resueltosProceso.get(a.proceso_id) ?? -1) >= ts) continue;
+      if (!a.proceso_id && a.enlace && (resueltosEnlace.get(a.enlace) ?? -1) > ts) continue;
       const s = sugerenciaProactivaDesdeAviso(a);
       if (s) return s;
     }

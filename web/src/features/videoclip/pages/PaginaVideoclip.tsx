@@ -157,7 +157,7 @@ export function PaginaVideoclip() {
       </div>
 
       {pestana === "producir" && (
-        <Panel data-tour="producir-video" className="space-y-5 max-w-4xl animate-aparecer">
+        <Panel data-tour="producir-video" className="space-y-5 animate-aparecer">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-semibold text-lg">Nueva producción</h2>
@@ -439,6 +439,8 @@ export function PaginaVideoclip() {
         key={p}
         proyectoId={id}
         seleccion={p}
+        titulo="Producciones de videoclip"
+        subtitulo="Reproduce el videoclip final, explora las escenas generadas o revisa el avance en vivo."
         tipos={[
           "ANALYZE_AUDIO",
           "PRODUCE_VIDEOCLIP",

@@ -391,6 +391,9 @@ export function PaginaReemplazoFacial() {
         key={proceso}
         proyectoId={id}
         seleccion={proceso}
+        titulo="Resultados de reemplazo facial"
+        subtitulo="Visualiza la vista previa antes/después, elige rostros detectados y reproduce el vídeo final."
+        ocultarResultadosEnTipos={["ANALYZE_VIDEO_FACES", "FACE_SWAP_PREVIEW"]}
         tipos={["ANALYZE_VIDEO_FACES", "FACE_SWAP_PREVIEW", "FACE_SWAP"]}
         revision={(p) => (
           <div className="space-y-4">
@@ -423,6 +426,8 @@ export function PaginaReemplazoFacial() {
                           id={r.miniatura_activo_id}
                           mime="image/png"
                           nombre={"Rostro " + (i + 1)}
+                          abiertoPorDefecto
+                          ocultarToggle
                         />
                       )}
                       <Boton
