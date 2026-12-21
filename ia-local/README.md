@@ -96,12 +96,16 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned   # solo si PowerShell bloqu
 ## Uso
 
 ```powershell
-.\ia-encender.ps1                # Ollama + servidor de modelos (Ctrl+C apaga todo)
-.\ia-encender.ps1 -SinServidor   # solo Ollama
-.\ia-apagar.ps1                  # desde otra terminal
+.\conectar-gpu-aws.ps1           # Enciende Ollama (:11434) + GPU (:8100) + tunel a AWS con logs en vivo
+.\ia-encender.ps1                # Solo local: Ollama + servidor de modelos (Ctrl+C apaga todo)
+.\ia-encender.ps1 -SinServidor   # Solo Ollama local
+.\ia-apagar.ps1                  # Apaga ambos y libera la GPU desde otra terminal
 ```
 
-Para consumirlos basta con las dos URLs: `http://127.0.0.1:11434` y `http://127.0.0.1:8100`.
+- La primera vez en un equipo nuevo puedes indicar `-HostAws "<IP>"` (se guarda en `.aws-host`, fuera de Git) y `-ClavePem "<ruta>"` (si se omite, la busca en `~/.ssh` o carpetas padre).
+- Soporta `-SinPrecarga`, `-SoloTunel` y `-SinLogs` igual que el script del Diagramador.
+
+Para consumirlos en local basta con las dos URLs: `http://127.0.0.1:11434` y `http://127.0.0.1:8100`.
 
 ## GPU de 4 GB
 

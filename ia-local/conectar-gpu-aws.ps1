@@ -1,19 +1,21 @@
 <#
 .SYNOPSIS
-    Todo en una sola terminal: enciende Ollama (:11434), el servidor de modelos GPU (:8100)
-    y abre el tunel SSH inverso hacia AWS con verificacion TCP, reconexion automatica
-    y logs en vivo de todas las peticiones y uso de GPU.
-    Al pulsar Ctrl+C cierra el tunel y apaga los servicios iniciados por este script.
+    Conecta la IA local (Ollama :11434 + Servidor de modelos GPU :8100) con la VM de AWS
+    mediante un tunel SSH inverso cifrado, con seguimiento en vivo de puertos, peticiones y GPU.
+    Si Ollama o el servidor de modelos estan apagados, los enciende automaticamente en esta terminal.
+    Al pulsar Ctrl+C cierra el tunel y libera la GPU; la VM sigue activa con Gemini como respaldo.
 .EXAMPLE
+    .\conectar-gpu-aws.ps1
+    .\conectar-gpu-aws.ps1 -SinPrecarga
+    .\conectar-gpu-aws.ps1 -SoloTunel
+    .\conectar-gpu-aws.ps1 -SinLogs
     .\conectar-gpu-aws.ps1 -HostAws "3.137.160.245" -ClavePem "D:\ruta\clave-django-aws.pem"
-    .\conectar-gpu-aws.ps1 -HostAws "3.137.160.245"
-    .\conectar-gpu-aws.ps1 -HostAws "3.137.160.245" -SoloTunel
-    .\conectar-gpu-aws.ps1 -HostAws "3.137.160.245" -SinLogs
 #>
 param(
-    [string]$HostAws = $env:TILUCHI_AWS_HOST,
+    [string]$HostAws = "",
     [string]$ClavePem = "",
     [string]$Usuario = "ubuntu",
+    [switch]$SinPrecarga,
     [switch]$SoloTunel,
     [switch]$SinLogs
 )
@@ -22,13 +24,25 @@ $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 . "$PSScriptRoot\comun.ps1"
 
+# 1. Resolver HostAws sin escribir IPs fijas en Git:
+#    parametro -> variable TILUCHI_AWS_HOST -> archivo local .aws-host (ignorado por Git)
+$archivoHost = Join-Path $PSScriptRoot ".aws-host"
+if (-not $HostAws -and $env:TILUCHI_AWS_HOST) {
+    $HostAws = $env:TILUCHI_AWS_HOST.Trim()
+}
+if (-not $HostAws -and (Test-Path -LiteralPath $archivoHost)) {
+    $HostAws = (Get-Content -LiteralPath $archivoHost -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if ($HostAws) { $HostAws = $HostAws.Trim() }
+}
 if (-not $HostAws) {
-    Write-Host "ERROR: Debes indicar -HostAws (o definir TILUCHI_AWS_HOST)." -ForegroundColor Red
-    Write-Host 'Ejemplo: .\conectar-gpu-aws.ps1 -HostAws "3.137.160.245" -ClavePem "D:\ruta\clave.pem"' -ForegroundColor Yellow
+    Write-Host "ERROR: No se encontro la IP/host de AWS." -ForegroundColor Red
+    Write-Host 'Pasala una vez con: .\conectar-gpu-aws.ps1 -HostAws "TU_IP_AWS"' -ForegroundColor Yellow
+    Write-Host "(Se guardara localmente en ia-local\.aws-host para no volver a escribirla.)" -ForegroundColor DarkGray
     exit 1
 }
+Set-Content -LiteralPath $archivoHost -Value $HostAws -Encoding ASCII
 
-# Localizar clave .pem automaticamente si no se paso por parametro
+# 2. Localizar clave .pem automaticamente si no se paso por parametro
 if (-not $ClavePem) {
     $padre1 = Split-Path $PSScriptRoot -Parent
     $padre2 = Split-Path $padre1 -Parent
@@ -46,12 +60,15 @@ if (-not $ClavePem) {
     }
 }
 if (-not $ClavePem -or -not (Test-Path -LiteralPath $ClavePem)) {
-    throw "No se encontro la clave SSH (.pem). Pasala con -ClavePem `"ruta\clave.pem`""
+    Write-Host "ERROR: No se encontro clave-django-aws.pem." -ForegroundColor Red
+    Write-Host 'Pasala con: .\conectar-gpu-aws.ps1 -ClavePem "D:\ruta\clave-django-aws.pem"' -ForegroundColor Yellow
+    exit 1
 }
 
 $cmdSsh = Get-Command ssh -ErrorAction SilentlyContinue
 if (-not $cmdSsh) {
-    throw "OpenSSH (ssh) no esta disponible en el PATH."
+    Write-Host "ERROR: OpenSSH (ssh) no esta disponible en el PATH." -ForegroundColor Red
+    exit 1
 }
 $sshExe = $cmdSsh.Source
 
@@ -61,17 +78,17 @@ $procesoSsh = $null
 $env:PYTHONUNBUFFERED = "1"
 
 try {
+    # 3. Asegurar que Ollama (:11434) y el servidor de modelos GPU (:8100) esten encendidos
     if (-not $SoloTunel) {
-        # 1. Ollama (:11434)
+        Assert-OllamaInstalado
         if (Test-Ollama) {
-            Write-Host "[OK] Ollama (:11434) ya estaba encendido; se reutiliza." -ForegroundColor Green
+            Write-Host "Ollama local ya estaba encendido en $UrlOllama (se reutilizara)." -ForegroundColor Green
             if (-not $SinLogs) {
-                Write-Host "     (Sus logs estan en la terminal donde lo iniciaste; para verlos aqui, ejecuta antes .\ia-apagar.ps1)" -ForegroundColor DarkGray
+                Write-Host "  (Sus logs de endpoints se muestran en la terminal donde lo iniciaste; para verlos aqui, ejecuta antes .\ia-apagar.ps1)" -ForegroundColor DarkGray
             }
         } else {
-            Assert-OllamaInstalado
             New-Item -ItemType Directory -Force -Path $env:OLLAMA_MODELS | Out-Null
-            Write-Host "[1/3] Encendiendo Ollama (:11434) con modelos en $env:OLLAMA_MODELS ..." -ForegroundColor Cyan
+            Write-Host "[1/3] Encendiendo Ollama local (modelos en $env:OLLAMA_MODELS) ..." -ForegroundColor Cyan
             if ($SinLogs) {
                 $ollamaPropio = Start-Process -FilePath $OllamaExe -ArgumentList "serve" -WindowStyle Hidden -PassThru
             } else {
@@ -79,23 +96,32 @@ try {
             }
             $null = $ollamaPropio.Handle
             Set-Content -Path $ArchivoPid -Value $ollamaPropio.Id
+
             if (-not (Wait-Ollama 25)) {
-                throw "Ollama no respondio en 25 s."
+                throw "Ollama local no respondio en 25 s."
             }
-            Write-Host "[OK] Ollama listo en $UrlOllama" -ForegroundColor Green
+
+            $instalados = @((Invoke-RestMethod -Uri "$UrlOllama/api/tags").models | ForEach-Object { $_.name })
+            $configurados = @(Get-ModelosConfigurados)
+            $principal = if ($configurados.Count -gt 0) { $configurados[0] } else { $null }
+            if (-not $SinPrecarga -and $principal -and $instalados -contains $principal) {
+                Write-Host "Precargando $principal en la GPU ..." -ForegroundColor Cyan
+                $cuerpo = @{ model = $principal; keep_alive = $env:OLLAMA_KEEP_ALIVE } | ConvertTo-Json
+                Invoke-RestMethod -Uri "$UrlOllama/api/generate" -Method Post -Body $cuerpo -ContentType "application/json" -TimeoutSec 120 | Out-Null
+            }
+            Write-Host "[OK] Ollama local listo en $UrlOllama" -ForegroundColor Green
         }
 
-        # 2. Servidor de modelos GPU (:8100)
         if (Test-Servidor) {
-            Write-Host "[OK] Servidor de modelos (:8100) ya estaba encendido; se reutiliza." -ForegroundColor Green
+            Write-Host "Servidor de modelos GPU ya estaba encendido en $UrlServidor (se reutilizara)." -ForegroundColor Green
             if (-not $SinLogs) {
-                Write-Host "     (Sus logs estan en la terminal donde lo iniciaste; para verlos aqui, ejecuta antes .\ia-apagar.ps1)" -ForegroundColor DarkGray
+                Write-Host "  (Sus logs se muestran en la terminal donde lo iniciaste; para verlos aqui, ejecuta antes .\ia-apagar.ps1)" -ForegroundColor DarkGray
             }
         } else {
             if (-not (Test-ServidorInstalado)) {
                 throw "Servidor de modelos no instalado. Ejecuta primero .\ia-instalar.ps1"
             }
-            Write-Host "[2/3] Encendiendo servidor de modelos GPU (:8100)..." -ForegroundColor Cyan
+            Write-Host "[2/3] Encendiendo servidor de modelos GPU ($UrlServidor) ..." -ForegroundColor Cyan
             if ($SinLogs) {
                 $logOut = Join-Path $Raiz "servidor_tunel.out.log"
                 $logErr = Join-Path $Raiz "servidor_tunel.err.log"
@@ -118,18 +144,17 @@ try {
             if (-not (Wait-Url "$UrlServidor/salud" 60)) {
                 throw "El servidor de modelos (:8100) no respondio en 60 s."
             }
-            Write-Host "[OK] Servidor de modelos listo en $UrlServidor" -ForegroundColor Green
+            Write-Host "[OK] Servidor de modelos GPU listo en $UrlServidor" -ForegroundColor Green
         }
     } else {
         if (-not (Test-Ollama)) {
-            Write-Host "[AVISO] Ollama (:11434) no responde localmente." -ForegroundColor Yellow
+            Write-Host "AVISO: Ollama local no responde en $UrlOllama. El tunel se abrira igualmente." -ForegroundColor Yellow
         }
         if (-not (Test-Servidor)) {
-            Write-Host "[AVISO] Servidor de modelos (:8100) no responde localmente." -ForegroundColor Yellow
+            Write-Host "AVISO: Servidor de modelos no responde en $UrlServidor. El tunel se abrira igualmente." -ForegroundColor Yellow
         }
     }
 
-    # Consultar resumen de GPU y modelos activos para el panel inicial
     $gpuTexto = "No disponible"
     try {
         $saludLocal = Invoke-RestMethod -Uri "$UrlServidor/salud" -TimeoutSec 3
@@ -145,17 +170,19 @@ try {
 
     $dominioSslip = "tiluchi-$($HostAws -replace '\.', '-').sslip.io"
 
+    # 4. Abrir tunel SSH inverso con confirmacion TCP y reconexion automatica
     Write-Host ""
-    Write-Host "====================================================================" -ForegroundColor Green
-    Write-Host "  [3/3] TUNEL SSH INVERSO GPU -> $Usuario@$HostAws" -ForegroundColor Green
+    Write-Host "==================================================================" -ForegroundColor Green
+    Write-Host "  TUNEL SSH INVERSO GPU -> VM AWS ($Usuario@$HostAws)" -ForegroundColor Green
     Write-Host "  VM 127.0.0.1:8100   <==>  Tu PC 127.0.0.1:8100  (Modelos GPU)" -ForegroundColor Cyan
     Write-Host "  VM 127.0.0.1:11434  <==>  Tu PC 127.0.0.1:11434 (Ollama)" -ForegroundColor Cyan
     Write-Host "  GPU detectada:      $gpuTexto" -ForegroundColor White
     Write-Host "  Modelos Ollama:     $modelosOllama" -ForegroundColor White
-    Write-Host "  Swagger local GPU:  $UrlServidor/docs" -ForegroundColor DarkCyan
-    Write-Host "  Salud en vivo AWS:  https://$dominioSslip/salud" -ForegroundColor DarkCyan
-    Write-Host "  Para desconectar:   Ctrl+C (cierra tunel y libera la GPU)" -ForegroundColor Yellow
-    Write-Host "====================================================================" -ForegroundColor Green
+    Write-Host "  Web publica:        https://$dominioSslip/" -ForegroundColor Cyan
+    Write-Host "  Salud en vivo:      https://$dominioSslip/salud" -ForegroundColor DarkCyan
+    Write-Host "  Swagger GPU local:  $UrlServidor/docs" -ForegroundColor DarkCyan
+    Write-Host "  Para desconectar:   pulsa Ctrl+C (la VM vuelve a Gemini sola)" -ForegroundColor Yellow
+    Write-Host "==================================================================" -ForegroundColor Green
     Write-Host ""
 
     $sshArgs = @(
@@ -178,7 +205,6 @@ try {
         $procesoSsh = Start-Process -FilePath $sshExe -ArgumentList $sshArgs -NoNewWindow -PassThru
         $null = $procesoSsh.Handle
 
-        # Confirmar que el socket TCP quedo Established y los puertos remotos -R se enlazaron
         $conectado = $false
         $limite = (Get-Date).AddSeconds(20)
         while (-not $procesoSsh.HasExited -and (Get-Date) -lt $limite) {
@@ -200,7 +226,7 @@ try {
             $horaOk = Get-Date -Format "HH:mm:ss"
             Write-Host "[$horaOk] TUNEL CONECTADO Y ACTIVO (SSH PID $($procesoSsh.Id)) -> $Usuario@$HostAws" -ForegroundColor Green
             if (-not $SinLogs -and ($ollamaPropio -or $servidorPropio)) {
-                Write-Host "[$horaOk] Seguimiento en vivo de peticiones (:8100 GPU y :11434 Ollama) visible abajo:" -ForegroundColor DarkCyan
+                Write-Host "[$horaOk] Logs en vivo de Ollama (/api/tags, /api/chat) y GPU (:8100 /audio, /imagenes, /rostros) visibles abajo:" -ForegroundColor DarkCyan
             }
         }
 
@@ -209,12 +235,12 @@ try {
         while (-not $procesoSsh.HasExited) {
             if ($ollamaPropio -and $ollamaPropio.HasExited -and -not $avisoOllama) {
                 $h = Get-Date -Format "HH:mm:ss"
-                Write-Host "[$h] AVISO: Ollama (:11434) se detuvo inesperadamente." -ForegroundColor Yellow
+                Write-Host "[$h] AVISO: Ollama local (:11434) se detuvo inesperadamente." -ForegroundColor Yellow
                 $avisoOllama = $true
             }
             if ($servidorPropio -and $servidorPropio.HasExited -and -not $avisoServidor) {
                 $h = Get-Date -Format "HH:mm:ss"
-                Write-Host "[$h] AVISO: Servidor de modelos (:8100) se detuvo inesperadamente." -ForegroundColor Yellow
+                Write-Host "[$h] AVISO: Servidor de modelos GPU (:8100) se detuvo inesperadamente." -ForegroundColor Yellow
                 $avisoServidor = $true
             }
             Start-Sleep -Milliseconds 500
@@ -227,17 +253,19 @@ try {
     }
 } finally {
     Write-Host ""
-    Write-Host "Cerrando tunel y liberando GPU..." -ForegroundColor DarkGray
+    Write-Host "Cerrando conexion con la VM..." -ForegroundColor DarkGray
     if ($procesoSsh -and -not $procesoSsh.HasExited) {
         Stop-Process -Id $procesoSsh.Id -Force -ErrorAction SilentlyContinue
     }
     if ($servidorPropio -and -not $servidorPropio.HasExited) {
         & taskkill /PID $servidorPropio.Id /T /F *> $null
         Remove-Item $PidServidor -ErrorAction SilentlyContinue
+        Write-Host "Servidor de modelos GPU (:8100) apagado." -ForegroundColor DarkGray
     }
     if ($ollamaPropio -and -not $ollamaPropio.HasExited) {
         & taskkill /PID $ollamaPropio.Id /T /F *> $null
         Remove-Item $ArchivoPid -ErrorAction SilentlyContinue
+        Write-Host "Ollama local (:11434) apagado y GPU liberada." -ForegroundColor DarkGray
     }
-    Write-Host "Tunel y servicios locales detenidos. GPU liberada (AWS sigue activo con Gemini de respaldo)." -ForegroundColor Green
+    Write-Host "Listo. La VM en https://$dominioSslip/ sigue activa usando Gemini como respaldo." -ForegroundColor Green
 }

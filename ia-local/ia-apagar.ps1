@@ -26,6 +26,6 @@ if (Test-Path $ArchivoPid) {
     if ($pidOllama -match '^\d+$') { & taskkill /PID $pidOllama /T /F *> $null }
     Remove-Item $ArchivoPid -ErrorAction SilentlyContinue
 }
-Get-Process -Name "ollama app" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-Process -Name "ollama", "ollama app" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
 Write-Host "IA local apagada y GPU liberada." -ForegroundColor Green

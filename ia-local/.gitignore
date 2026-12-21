@@ -13,4 +13,5 @@ svd/
 .resultados/
 *.pid
 *.log
+.aws-host
 __pycache__/
