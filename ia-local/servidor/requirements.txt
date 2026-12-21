@@ -1,0 +1,32 @@
+# Servidor de modelos de IA local — Windows, Python 3.12
+# PyTorch con CUDA va aparte (ia-instalar.ps1):
+#   pip install torch==2.9.1 torchvision==0.24.1 torchaudio==2.9.1 --index-url https://download.pytorch.org/whl/cu128
+# FaceFusion instala al final su propio onnxruntime-gpu (python install.py cuda@12 --skip-conda).
+
+# servicio
+fastapi>=0.115,<1
+uvicorn[standard]>=0.32,<1
+python-multipart>=0.0.9
+httpx>=0.27,<1
+
+# comunes
+numpy==2.4.6
+Pillow>=11.3.0
+imageio-ffmpeg==0.6.0
+soundfile==0.13.1
+huggingface-hub>=0.34.0,<2
+
+# RoFormer / Demucs
+audio-separator==0.49.1
+audioread>=3.0
+demucs==4.1.0
+
+# Whisper
+faster-whisper==1.2.1
+av>=11,<19
+
+# Stable Diffusion / SVD
+diffusers==0.41.0
+transformers>=4.57.0,<6
+accelerate==1.15.0
+safetensors>=0.6.2

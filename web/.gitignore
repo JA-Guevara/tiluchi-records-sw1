@@ -1,0 +1,14 @@
+# Dependencias y compilación
+node_modules/
+dist/
+
+# Entorno local (no subir secretos)
+.env
+.env.*
+!.env.example
+
+# Resultados temporales de pruebas
+test-results/
+playwright-report/
+blob-report/
+coverage/

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Solo para compilaciones DEBUG de laboratorio (Wi-Fi LAN hacia el backend local).
+  Las compilaciones RELEASE usan src/main/res/xml/network_security_config.xml (HTTPS estricto).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system"/>
+        </trust-anchors>
+    </base-config>
+</network-security-config>

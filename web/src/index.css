@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+/* Modo oscuro con la clase .dark en <html> (por defecto oscuro) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Identidad verde y negro. Se conserva el nombre `brand` para reciclar las
+ * clases existentes, y los grises `zinc` se tiñen levemente de verde para que
+ * el modo oscuro sea negro profundo en lugar de gris azulado.
+ */
+@theme {
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-200: #a7f3d0;
+  --color-brand-300: #6ee7b7;
+  --color-brand-400: #34d399;
+  --color-brand-500: #10b981;
+  --color-brand-600: #059669;
+  --color-brand-700: #047857;
+  --color-brand-800: #065f46;
+  --color-brand-900: #0b2a20;
+  --color-brand-950: #06170f;
+
+  --color-zinc-700: #2c3632;
+  --color-zinc-800: #1e2623;
+  --color-zinc-900: #111614;
+  --color-zinc-950: #07090a;
+
+  --animate-aparecer: aparecer 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-tiluchi-latido: tiluchi-latido 3.4s ease-in-out infinite;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tiluchi-latido {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgb(16 185 129 / 0);
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-brand-400) 35%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-400);
+    outline-offset: 2px;
+  }
+  .dark ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background: var(--color-zinc-800);
+    border-radius: 999px;
+  }
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-brand-800);
+  }
+  .dark ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

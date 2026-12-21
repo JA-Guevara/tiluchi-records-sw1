@@ -1,0 +1,189 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tiluchi-backend"
+version = "1.0.0"
+description = "Backend FastAPI de TiluchiRecords — Screaming Architecture, Vertical Slicing, Clean Architecture y SOLID"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.32.0,<1.0.0",
+    "python-multipart>=0.0.9",
+    "pydantic>=2.9.0,<3.0.0",
+    "pydantic-settings>=2.6.0,<3.0.0",
+    "python-dotenv>=1.0.0,<2.0.0",
+    "email-validator>=2.2.0",
+    "sqlalchemy>=2.0.36,<3.0.0",
+    "alembic>=1.14.0,<2.0.0",
+    "psycopg[binary]>=3.2.0,<4.0.0",
+    "boto3>=1.35.0,<2.0.0",
+    "PyJWT>=2.9.0,<3.0.0",
+    "bcrypt>=4.2.0,<6.0.0",
+    "httpx[socks]>=0.27.0,<1.0.0",
+    "Pillow>=10.4.0,<14.0.0",
+    "pywebpush>=2.0.0,<3.0.0",
+    "google-auth[requests]>=2.30.0,<3.0.0",
+    "numpy>=1.26.0,<3.0.0",
+    "librosa>=0.11.0,<1.0.0",
+    "soundfile>=0.13.0,<1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.9.0,<1.0.0",
+    "import-linter>=2.0,<3.0",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["tiluchi*"]
+namespaces = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["ffmpeg: multimedia con binarios reales", "postgres: PostgreSQL de pruebas", "ia_local: contrato e inferencia IA local", "gemini: inferencia real de lenguaje Gemini", "ollama: inferencia real de lenguaje Ollama"]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+exclude = ["venv", ".venv", "alembic"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.importlinter]
+root_packages = ["tiluchi"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Regla 6 · Capas entre módulos de negocio (dependencias solo hacia abajo, sin ciclos)"
+type = "layers"
+layers = [
+    "tiluchi.administracion",
+    "tiluchi.estudio_karaoke | tiluchi.reemplazo_facial | tiluchi.produccion_videoclip | tiluchi.asistente_creativo",
+    "tiluchi.orquestacion_procesos",
+    "tiluchi.activos_multimedia",
+    "tiluchi.proyectos_estudio",
+    "tiluchi.cuentas_acceso | tiluchi.notificaciones",
+    "tiluchi.shared",
+]
+
+[[tool.importlinter.contracts]]
+name = "Regla 5 · domain/ es Python puro (sin frameworks ni capas externas)"
+type = "forbidden"
+source_modules = [
+    "tiluchi.shared.domain",
+    "tiluchi.cuentas_acceso.domain",
+    "tiluchi.proyectos_estudio.domain",
+    "tiluchi.activos_multimedia.domain",
+    "tiluchi.orquestacion_procesos.domain",
+    "tiluchi.estudio_karaoke.domain",
+    "tiluchi.reemplazo_facial.domain",
+    "tiluchi.produccion_videoclip.domain",
+    "tiluchi.asistente_creativo.domain",
+    "tiluchi.administracion.domain",
+    "tiluchi.notificaciones.domain",
+]
+forbidden_modules = [
+    "fastapi",
+    "starlette",
+    "pydantic",
+    "pydantic_settings",
+    "sqlalchemy",
+    "alembic",
+    "redis",
+    "boto3",
+    "botocore",
+    "httpx",
+    "jwt",
+    "bcrypt",
+    "psycopg",
+    "pywebpush",
+    "google",
+    "cryptography",
+    "librosa",
+    "soundfile",
+    "PIL",
+    "numpy",
+    "tiluchi.config",
+    "tiluchi.shared.infrastructure",
+    "tiluchi.shared.presentation",
+    "tiluchi.cuentas_acceso.features",
+    "tiluchi.cuentas_acceso.infrastructure",
+    "tiluchi.proyectos_estudio.features",
+    "tiluchi.proyectos_estudio.infrastructure",
+    "tiluchi.activos_multimedia.features",
+    "tiluchi.activos_multimedia.infrastructure",
+    "tiluchi.orquestacion_procesos.features",
+    "tiluchi.orquestacion_procesos.infrastructure",
+    "tiluchi.estudio_karaoke.features",
+    "tiluchi.estudio_karaoke.infrastructure",
+    "tiluchi.reemplazo_facial.features",
+    "tiluchi.reemplazo_facial.infrastructure",
+    "tiluchi.produccion_videoclip.features",
+    "tiluchi.produccion_videoclip.infrastructure",
+    "tiluchi.asistente_creativo.features",
+    "tiluchi.asistente_creativo.infrastructure",
+    "tiluchi.administracion.features",
+    "tiluchi.administracion.infrastructure",
+    "tiluchi.notificaciones.features",
+    "tiluchi.notificaciones.infrastructure",
+]
+
+[[tool.importlinter.contracts]]
+name = "Regla 2 · infrastructure/ nunca depende de features/"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = [
+    "tiluchi.shared.infrastructure",
+    "tiluchi.cuentas_acceso.infrastructure",
+    "tiluchi.proyectos_estudio.infrastructure",
+    "tiluchi.activos_multimedia.infrastructure",
+    "tiluchi.orquestacion_procesos.infrastructure",
+    "tiluchi.estudio_karaoke.infrastructure",
+    "tiluchi.reemplazo_facial.infrastructure",
+    "tiluchi.produccion_videoclip.infrastructure",
+    "tiluchi.asistente_creativo.infrastructure",
+    "tiluchi.administracion.infrastructure",
+    "tiluchi.notificaciones.infrastructure",
+]
+forbidden_modules = [
+    "tiluchi.cuentas_acceso.features",
+    "tiluchi.proyectos_estudio.features",
+    "tiluchi.activos_multimedia.features",
+    "tiluchi.orquestacion_procesos.features",
+    "tiluchi.estudio_karaoke.features",
+    "tiluchi.reemplazo_facial.features",
+    "tiluchi.produccion_videoclip.features",
+    "tiluchi.asistente_creativo.features",
+    "tiluchi.administracion.features",
+    "tiluchi.notificaciones.features",
+]
+
+[[tool.importlinter.contracts]]
+name = "shared es técnico: nunca importa módulos de negocio ni config"
+type = "forbidden"
+source_modules = ["tiluchi.shared"]
+forbidden_modules = [
+    "tiluchi.config",
+    "tiluchi.cuentas_acceso",
+    "tiluchi.proyectos_estudio",
+    "tiluchi.activos_multimedia",
+    "tiluchi.orquestacion_procesos",
+    "tiluchi.estudio_karaoke",
+    "tiluchi.reemplazo_facial",
+    "tiluchi.produccion_videoclip",
+    "tiluchi.asistente_creativo",
+    "tiluchi.administracion",
+    "tiluchi.notificaciones",
+]

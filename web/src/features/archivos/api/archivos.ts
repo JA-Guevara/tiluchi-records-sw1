@@ -1,0 +1,81 @@
+import { useQuery } from "@tanstack/react-query";
+import { cliente, exigir } from "@/shared/api/cliente";
+import { useMutacion } from "@/shared/api/mutacion";
+import { subirFirmado, urlFirmada } from "@/shared/api/transferencia";
+import type { Dto } from "@/shared/api/tipos";
+export type TipoActivo = Dto<"ActivoItemSalida">["tipo"];
+export const useArchivos = (proyecto_id: string) =>
+  useQuery({
+    queryKey: ["archivos", proyecto_id],
+    queryFn: () =>
+      exigir(
+        cliente.GET("/api/v1/proyectos/{proyecto_id}/activos", {
+          params: { path: { proyecto_id } },
+        }),
+      ),
+    enabled: !!proyecto_id,
+  });
+export const useSubirActivo = (proyecto_id: string) =>
+  useMutacion(
+    async ({
+      archivo,
+      tipo,
+      progreso,
+    }: {
+      archivo: File;
+      tipo: TipoActivo;
+      progreso?: (n: number) => void;
+    }) => {
+      const d = await exigir(
+        cliente.POST("/api/v1/proyectos/{proyecto_id}/activos/subidas", {
+          params: { path: { proyecto_id } },
+          body: {
+            tipo,
+            nombre_archivo: archivo.name,
+            tipo_mime: archivo.type || "application/octet-stream",
+            tamano_estimado_bytes: archivo.size,
+          },
+        }),
+      );
+      await subirFirmado(d.url_subida, archivo, progreso);
+      return exigir(
+        cliente.POST("/api/v1/activos/{activo_id}/confirmar", {
+          params: { path: { activo_id: d.activo_id } },
+          body: {},
+        }),
+      );
+    },
+    [["archivos", proyecto_id], ["proyectos"]],
+  );
+export const useEliminarActivo = (proyecto_id: string) =>
+  useMutacion(
+    (activo_id: string) =>
+      exigir(cliente.DELETE("/api/v1/activos/{activo_id}", { params: { path: { activo_id } } })),
+    [["archivos", proyecto_id]],
+  );
+export const useRecortar = (proyecto_id: string) =>
+  useMutacion(
+    ({ activo_id, body }: { activo_id: string; body: Dto<"RecortarActivoEntrada"> }) =>
+      exigir(
+        cliente.POST("/api/v1/activos/{activo_id}/recortar", {
+          params: { path: { activo_id } },
+          body,
+        }),
+      ),
+    [["archivos", proyecto_id]],
+  );
+export async function obtenerVista(activo_id: string) {
+  const d = await exigir(
+    cliente.GET("/api/v1/activos/{activo_id}/vista", { params: { path: { activo_id } } }),
+  );
+  return urlFirmada(d.url);
+}
+export async function descargarActivo(activo_id: string) {
+  const d = await exigir(
+    cliente.GET("/api/v1/activos/{activo_id}/descarga", { params: { path: { activo_id } } }),
+  );
+  const a = document.createElement("a");
+  a.href = urlFirmada(d.url);
+  a.download = d.nombre_archivo;
+  a.click();
+}

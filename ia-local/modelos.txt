@@ -1,0 +1,7 @@
+# Modelos de Ollama (RTX 3050 Ti 4 GB + 16 GB RAM -> modelos de 2-4B)
+# Se descargan una sola vez con: ollama pull <modelo>   (con .\ia-encender.ps1 abierto)
+# La primera línea es el modelo principal (se precarga al encender).
+# qwen3.5:2b = texto e imágenes · qwen3:4b = solo texto, mejor redacción
+
+qwen3.5:2b
+qwen3:4b

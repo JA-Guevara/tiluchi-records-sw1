@@ -1,0 +1,15 @@
+# Modelos (pesados): se descargan con ia-instalar.ps1 y ollama pull
+ollama/
+roformer/
+demucs/
+whisper/
+facefusion/
+stable-diffusion/
+svd/
+
+# Entorno y temporales
+.venv/
+.cache/
+.resultados/
+*.pid
+__pycache__/
