@@ -28,7 +28,7 @@ class _PantallaNuevoKaraokeState extends State<PantallaNuevoKaraoke> {
   String _calidad = 'alta';
   String _idioma = 'es';
   String _plantillaId = plantillasKaraoke.first.id;
-  bool _revisar = true;
+  bool _revisar = false;
   bool _soloSeparar = false;
   double _vozGuia = 0;
   bool _enviando = false;
@@ -176,9 +176,9 @@ class _PantallaNuevoKaraokeState extends State<PantallaNuevoKaraoke> {
             SwitchListTile(
               value: _revisar,
               onChanged: (v) => setState(() => _revisar = v),
-              title: const Text('Revisar la letra antes del video'),
+              title: const Text('Pausar para revisar la letra (opcional)'),
               subtitle: const Text(
-                'Te avisamos cuando esté lista para corregir.',
+                'Si está apagado, genera el karaoke automáticamente de principio a fin.',
               ),
             ),
             ListTile(

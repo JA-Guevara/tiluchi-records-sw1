@@ -42,7 +42,7 @@ export function PaginaKaraoke() {
   const [audioId, setAudioId] = useState("");
   const [calidad, setCalidad] = useState<"alta" | "rapida">("alta");
   const [idioma, setIdioma] = useState("es");
-  const [pausarRevision, setPausarRevision] = useState(true);
+  const [pausarRevision, setPausarRevision] = useState(false);
   const [vozGuia, setVozGuia] = useState(0);
   const [letraManual, setLetraManual] = useState(() => sessionStorage.getItem(claveBorrador) ?? "");
   const [plantillaId, setPlantillaId] = useState("clasico");
@@ -214,9 +214,10 @@ export function PaginaKaraoke() {
                   className="mt-1"
                 />
                 <span>
-                  <strong>Revisar la letra antes de generar el vídeo</strong>
+                  <strong>Pausar para revisar la letra antes de generar el vídeo (opcional)</strong>
                   <span className="block text-xs text-zinc-500">
-                    Recomendado: te avisamos para corregir cualquier palabra antes de renderizar.
+                    Desactivado = automático de principio a fin. Actívalo solo si quieres editar
+                    palabras antes de renderizar.
                   </span>
                 </span>
               </label>

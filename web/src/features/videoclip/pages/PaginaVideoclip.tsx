@@ -52,8 +52,8 @@ export function PaginaVideoclip() {
   const [estilo, setEstilo] = useState("cinematografico");
   const [formato, setFormato] = useState<"16:9" | "9:16" | "1:1">("16:9");
   const [movimiento, setMovimiento] = useState<"zoom" | "paneo" | "svd">("zoom");
-  const [revisarGuion, setRevisarGuion] = useState(true);
-  const [revisarImagenes, setRevisarImagenes] = useState(true);
+  const [revisarGuion, setRevisarGuion] = useState(false);
+  const [revisarImagenes, setRevisarImagenes] = useState(false);
   const [karaokeId, setKaraokeId] = useState("");
   const [errorWizard, setErrorWizard] = useState("");
 
@@ -162,7 +162,7 @@ export function PaginaVideoclip() {
             <div>
               <h2 className="font-semibold text-lg">Nueva producción</h2>
               <p className="text-xs text-zinc-500">
-                Elige tu canción, visualiza el estilo y aprueba el guion antes de generar imágenes.
+                Elige tu canción, define el estilo y produce automáticamente de principio a fin.
               </p>
             </div>
             <Insignia tono="marca">Paso {paso + 1} de 3</Insignia>
@@ -324,7 +324,7 @@ export function PaginaVideoclip() {
                       checked={revisarGuion}
                       onChange={(e) => setRevisarGuion(e.target.checked)}
                     />
-                    Pausar para revisar y editar el guion antes de generar imágenes
+                    Opcional: pausar para revisar y editar el guion antes de generar imágenes
                   </label>
                   <label className="flex items-center gap-2 text-sm">
                     <input
@@ -332,7 +332,7 @@ export function PaginaVideoclip() {
                       checked={revisarImagenes}
                       onChange={(e) => setRevisarImagenes(e.target.checked)}
                     />
-                    Pausar para revisar y regenerar imágenes individuales antes del montaje
+                    Opcional: pausar para revisar y regenerar imágenes antes del montaje
                   </label>
                   <Selector
                     etiqueta="Subtítulos desde karaoke (opcional)"

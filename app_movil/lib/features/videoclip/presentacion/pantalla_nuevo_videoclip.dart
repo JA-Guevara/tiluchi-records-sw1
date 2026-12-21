@@ -31,8 +31,8 @@ class _PantallaNuevoVideoclipState extends State<PantallaNuevoVideoclip> {
   String _estilo = estilosVisuales.first;
   String _formato = formatosVideo.first;
   String _movimiento = movimientos.first;
-  bool _revisarGuion = true;
-  bool _revisarImagenes = true;
+  bool _revisarGuion = false;
+  bool _revisarImagenes = false;
   List<Escena>? _ideas;
   bool _cargando = true;
   bool _ocupado = false;
