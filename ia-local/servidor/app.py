@@ -11,10 +11,12 @@ pedir a Ollama que suelte su modelo antes y liberar la memoria al terminar).
 import re
 import shutil
 import threading
+import time
+from datetime import datetime
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -30,11 +32,37 @@ _EXTENSIONES_PESOS = {".ckpt", ".onnx", ".pth", ".th", ".bin", ".safetensors", "
 _EXTENSIONES_VIDEO = {".mp4", ".mov", ".mkv", ".webm", ".avi"}
 
 
+def _log_gpu(mensaje: str) -> None:
+    hora = datetime.now().strftime("%H:%M:%S")
+    print(f"[{hora}] [GPU:{config.PUERTO}] {mensaje}", flush=True)
+
+
+@app.middleware("http")
+async def _registrar_peticiones(request: Request, call_next):
+    ruta = request.url.path
+    silenciosa = ruta in {"/salud", "/modelos"}
+    inicio = time.perf_counter()
+    if not silenciosa:
+        _log_gpu(f"--> {request.method} {ruta}")
+    respuesta = await call_next(request)
+    duracion = time.perf_counter() - inicio
+    if not silenciosa or respuesta.status_code >= 400:
+        _log_gpu(f"<-- {request.method} {ruta} {respuesta.status_code} ({duracion:.1f}s)")
+    return respuesta
+
+
 def _usar(nombre: str, accion, **parametros):
     """Crea el modelo, lo usa y lo suelta de la GPU."""
+    inicio = time.perf_counter()
+    _log_gpu(f"Cargando modelo '{nombre}' en GPU...")
     modelo = ia.FABRICAS[nombre](**parametros)
     try:
-        return accion(modelo)
+        resultado = accion(modelo)
+        _log_gpu(f"Modelo '{nombre}' finalizado en {time.perf_counter() - inicio:.1f}s (VRAM liberada)")
+        return resultado
+    except Exception as exc:
+        _log_gpu(f"Error en '{nombre}' tras {time.perf_counter() - inicio:.1f}s: {exc.__class__.__name__}")
+        raise
     finally:
         soltar = getattr(modelo, "release", None)
         if callable(soltar):

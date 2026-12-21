@@ -41,7 +41,7 @@ def liberar_ollama(url: str) -> None:
                 f"{url}/api/generate", data=cuerpo, headers={"Content-Type": "application/json"}
             )
             urllib.request.urlopen(peticion, timeout=30).close()
-            print(f"[motor] GPU liberada de Ollama ({modelo})")
+            print(f"[motor] GPU liberada de Ollama ({modelo})", flush=True)
     except Exception:  # noqa: BLE001
         pass
 
