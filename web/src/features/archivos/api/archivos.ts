@@ -4,6 +4,41 @@ import { useMutacion } from "@/shared/api/mutacion";
 import { descargarBytesFirmados, subirFirmado, urlFirmada } from "@/shared/api/transferencia";
 import type { Dto } from "@/shared/api/tipos";
 export type TipoActivo = Dto<"ActivoItemSalida">["tipo"];
+
+export async function subirActivoDirecto(
+  proyecto_id: string,
+  {
+    archivo,
+    tipo,
+    progreso,
+    senal,
+  }: {
+    archivo: File;
+    tipo: TipoActivo;
+    progreso?: (porcentaje: number, cargados?: number, total?: number) => void;
+    senal?: AbortSignal;
+  },
+) {
+  const d = await exigir(
+    cliente.POST("/api/v1/proyectos/{proyecto_id}/activos/subidas", {
+      params: { path: { proyecto_id } },
+      body: {
+        tipo,
+        nombre_archivo: archivo.name,
+        tipo_mime: archivo.type || "application/octet-stream",
+        tamano_estimado_bytes: archivo.size,
+      },
+    }),
+  );
+  await subirFirmado(d.url_subida, archivo, progreso, senal);
+  return exigir(
+    cliente.POST("/api/v1/activos/{activo_id}/confirmar", {
+      params: { path: { activo_id: d.activo_id } },
+      body: {},
+    }),
+  );
+}
+
 export const useArchivos = (proyecto_id: string) =>
   useQuery({
     queryKey: ["archivos", proyecto_id],
@@ -15,44 +50,25 @@ export const useArchivos = (proyecto_id: string) =>
       ),
     enabled: !!proyecto_id,
   });
+
 export const useSubirActivo = (proyecto_id: string) =>
   useMutacion(
-    async ({
-      archivo,
-      tipo,
-      progreso,
-    }: {
+    (datos: {
       archivo: File;
       tipo: TipoActivo;
-      progreso?: (n: number) => void;
-    }) => {
-      const d = await exigir(
-        cliente.POST("/api/v1/proyectos/{proyecto_id}/activos/subidas", {
-          params: { path: { proyecto_id } },
-          body: {
-            tipo,
-            nombre_archivo: archivo.name,
-            tipo_mime: archivo.type || "application/octet-stream",
-            tamano_estimado_bytes: archivo.size,
-          },
-        }),
-      );
-      await subirFirmado(d.url_subida, archivo, progreso);
-      return exigir(
-        cliente.POST("/api/v1/activos/{activo_id}/confirmar", {
-          params: { path: { activo_id: d.activo_id } },
-          body: {},
-        }),
-      );
-    },
+      progreso?: (n: number, cargados?: number, total?: number) => void;
+      senal?: AbortSignal;
+    }) => subirActivoDirecto(proyecto_id, datos),
     [["archivos", proyecto_id], ["proyectos"]],
   );
+
 export const useEliminarActivo = (proyecto_id: string) =>
   useMutacion(
     (activo_id: string) =>
       exigir(cliente.DELETE("/api/v1/activos/{activo_id}", { params: { path: { activo_id } } })),
     [["archivos", proyecto_id]],
   );
+
 export const useRecortar = (proyecto_id: string) =>
   useMutacion(
     ({ activo_id, body }: { activo_id: string; body: Dto<"RecortarActivoEntrada"> }) =>
@@ -64,6 +80,7 @@ export const useRecortar = (proyecto_id: string) =>
       ),
     [["archivos", proyecto_id]],
   );
+
 export const useImportarEnlace = (proyecto_id: string) =>
   useMutacion(
     (body: Dto<"ImportarEnlaceEntrada">) =>
@@ -75,6 +92,7 @@ export const useImportarEnlace = (proyecto_id: string) =>
       ),
     [["archivos", proyecto_id], ["proyectos"]],
   );
+
 export const useCargarMuestra = (proyecto_id: string) =>
   useMutacion(
     () =>
@@ -85,15 +103,18 @@ export const useCargarMuestra = (proyecto_id: string) =>
       ),
     [["archivos", proyecto_id], ["proyectos"]],
   );
+
 export async function obtenerVista(activo_id: string) {
   const d = await exigir(
     cliente.GET("/api/v1/activos/{activo_id}/vista", { params: { path: { activo_id } } }),
   );
   return urlFirmada(d.url);
 }
+
 export function obtenerBytesVista(url: string): Promise<ArrayBuffer> {
   return descargarBytesFirmados(url);
 }
+
 export async function descargarActivo(activo_id: string) {
   const d = await exigir(
     cliente.GET("/api/v1/activos/{activo_id}/descarga", { params: { path: { activo_id } } }),

@@ -137,3 +137,32 @@ def test_procesos_bloqueo_borrado_en_uso_cancelacion_reintento_y_sse(
     assert sse.status_code == 200
     assert "event: progreso" in sse.text
     assert "event: fin" in sse.text
+
+
+def test_subida_streaming_rechaza_exceso_sin_dejar_temporales(tmp_path) -> None:
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from tiluchi.shared.infrastructure.almacenamiento.local import AlmacenamientoLocal
+    from tiluchi.shared.presentation.almacenamiento_local_router import (
+        crear_router_almacenamiento_local,
+    )
+    from tiluchi.shared.presentation.errores_http import registrar_manejadores_error
+
+    alm = AlmacenamientoLocal(str(tmp_path), "http://testserver/api/v1", "secreto-streaming-test-32c")
+    app = FastAPI()
+    registrar_manejadores_error(app)
+    app.include_router(crear_router_almacenamiento_local(alm), prefix="/api/v1")
+    cliente = TestClient(app)
+
+    url_ok = alm.url_subida_firmada("p/ok.bin", "application/octet-stream", tamano_max_bytes=16)
+    r_ok = cliente.put(url_ok.replace("http://testserver", ""), content=b"12345678")
+    assert r_ok.status_code == 200
+    assert alm.leer_bytes("p/ok.bin") == b"12345678"
+
+    url_exceso = alm.url_subida_firmada("p/grande.bin", "application/octet-stream", tamano_max_bytes=8)
+    r_err = cliente.put(url_exceso.replace("http://testserver", ""), content=b"0123456789ABCDEF")
+    assert r_err.status_code == 422
+    assert not list(tmp_path.rglob("*.part"))
+    assert not alm.inspeccionar_objeto("p/grande.bin").existe
+

@@ -1,22 +1,27 @@
 import { useState } from "react";
 import { useParams } from "react-router";
-import { FolderOpen, Link2, Music2, Trash2, UploadCloud } from "lucide-react";
 import {
-  useArchivos,
-  useCargarMuestra,
-  useEliminarActivo,
-  useImportarEnlace,
-  useSubirActivo,
-} from "../api/archivos";
+  FileText,
+  Film,
+  FolderOpen,
+  Image as ImageIcon,
+  Layers,
+  Music,
+  Music2,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { useArchivos, useCargarMuestra, useEliminarActivo } from "../api/archivos";
+import { PanelSubidaArchivos } from "../components/PanelSubidaArchivos";
 import { RecortadorOnda } from "../components/RecortadorOnda";
 import { VistaActivo } from "../components/VistaActivo";
 import {
+  categoriaActivo,
+  esIntermedioIA,
   etiquetaEstadoActivo,
   etiquetaTipoActivo,
   formatearDuracion,
   formatearTamano,
-  sugerirTipoArchivo,
-  type TipoSubida,
 } from "../model/etiquetas";
 import {
   Panel,
@@ -29,92 +34,112 @@ import {
   DialogoConfirmacion,
   EstadoVacio,
   Insignia,
-  TarjetaOpcion,
-  ZonaArrastre,
   useToast,
 } from "@/shared/ui";
 import { mensajeParaUsuario } from "@/shared/api/errores";
+import type { Dto } from "@/shared/api/tipos";
 
-type ModoIngreso = "equipo" | "enlace";
+type FiltroCategoria = "todos" | "audio" | "video" | "imagen" | "resultados";
+
+function IconoCategoria({ mime }: { mime: string }) {
+  const cat = categoriaActivo(mime);
+  if (cat === "audio") {
+    return (
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-500/15 text-brand-600 dark:text-brand-400">
+        <Music size={17} aria-hidden="true" />
+      </span>
+    );
+  }
+  if (cat === "video") {
+    return (
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+        <Film size={17} aria-hidden="true" />
+      </span>
+    );
+  }
+  if (cat === "imagen") {
+    return (
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+        <ImageIcon size={17} aria-hidden="true" />
+      </span>
+    );
+  }
+  return (
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+      <FileText size={17} aria-hidden="true" />
+    </span>
+  );
+}
+
+function TarjetaArchivo({
+  activo,
+  proyectoId,
+  alPedirEliminar,
+}: {
+  activo: Dto<"ActivoItemSalida">;
+  proyectoId: string;
+  alPedirEliminar: (item: { id: string; nombre: string }) => void;
+}) {
+  const est = etiquetaEstadoActivo(activo.estado);
+  const dur = formatearDuracion(activo.duracion_segundos);
+  return (
+    <Panel className="space-y-3">
+      <div className="flex justify-between items-start gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <IconoCategoria mime={activo.tipo_mime} />
+          <div className="min-w-0 space-y-1">
+            <h2 className="font-semibold break-all leading-snug text-sm sm:text-base">
+              {activo.nombre_archivo}
+            </h2>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Insignia tono={activo.origen === "GENERATED" ? "marca" : "neutro"}>
+                {etiquetaTipoActivo(activo.tipo)}
+              </Insignia>
+              <Insignia tono={est.tono}>{est.texto}</Insignia>
+              <span className="text-xs text-zinc-500">
+                {formatearTamano(activo.tamano_bytes)}
+                {dur ? ` · ${dur}` : ""}
+              </span>
+            </div>
+          </div>
+        </div>
+        <Boton
+          variante="secundario"
+          className="px-2.5 py-1.5 text-xs shrink-0"
+          onClick={() => alPedirEliminar({ id: activo.id, nombre: activo.nombre_archivo })}
+        >
+          <Trash2 size={14} aria-hidden="true" /> Eliminar
+        </Boton>
+      </div>
+
+      {activo.estado === "READY" && (
+        <VistaActivo id={activo.id} mime={activo.tipo_mime} nombre={activo.nombre_archivo} />
+      )}
+
+      {activo.duracion_segundos && activo.estado === "READY" && (
+        <RecortadorOnda
+          proyectoId={proyectoId}
+          activoId={activo.id}
+          mime={activo.tipo_mime}
+          duracionTotal={activo.duracion_segundos}
+        />
+      )}
+    </Panel>
+  );
+}
 
 export function PaginaArchivos() {
   const id = useParams().proyectoId ?? "";
   const q = useArchivos(id);
-  const subir = useSubirActivo(id);
-  const importar = useImportarEnlace(id);
   const muestra = useCargarMuestra(id);
   const eliminar = useEliminarActivo(id);
   const toast = useToast();
 
-  const [pestana, setPestana] = useState<ModoIngreso>("equipo");
-  const [archivo, setArchivo] = useState<File | null>(null);
-  const [tipo, setTipo] = useState<TipoSubida>("ORIGINAL_AUDIO");
-  const [tipoDetectado, setTipoDetectado] = useState(false);
-  const [progreso, setProgreso] = useState(0);
-
-  const [urlEnlace, setUrlEnlace] = useState("");
-  const [modoEnlace, setModoEnlace] = useState<"audio" | "video">("audio");
-  const [nombreEnlace, setNombreEnlace] = useState("");
-
+  const [categoria, setCategoria] = useState<FiltroCategoria>("todos");
   const [filtro, setFiltro] = useState("");
   const [origen, setOrigen] = useState("");
   const [error, setError] = useState("");
   const [porEliminar, setPorEliminar] = useState<{ id: string; nombre: string } | null>(null);
-
-  function elegirArchivo(nuevo: File | null) {
-    setArchivo(nuevo);
-    setError("");
-    if (nuevo) {
-      setTipo(sugerirTipoArchivo(nuevo));
-      setTipoDetectado(true);
-    } else {
-      setTipoDetectado(false);
-    }
-  }
-
-  async function subirArchivo(e: React.FormEvent) {
-    e.preventDefault();
-    if (!archivo || !archivo.size) {
-      setError("Selecciona o arrastra un archivo primero.");
-      return;
-    }
-    setError("");
-    setProgreso(0);
-    try {
-      await subir.mutateAsync({ archivo, tipo, progreso: setProgreso });
-      toast.exito("Archivo listo", archivo.name);
-      setArchivo(null);
-      setTipoDetectado(false);
-      setProgreso(0);
-    } catch (err) {
-      const msg = mensajeParaUsuario(err);
-      setError(msg);
-      toast.error("No se pudo subir", msg);
-    }
-  }
-
-  async function importarDesdeEnlace(e: React.FormEvent) {
-    e.preventDefault();
-    if (!urlEnlace.trim()) {
-      setError("Pega un enlace HTTP o HTTPS válido.");
-      return;
-    }
-    setError("");
-    try {
-      const res = await importar.mutateAsync({
-        url: urlEnlace.trim(),
-        modo: modoEnlace,
-        nombre_opcional: nombreEnlace.trim() || null,
-      });
-      toast.exito("Enlace importado", res.nombre_archivo);
-      setUrlEnlace("");
-      setNombreEnlace("");
-    } catch (err) {
-      const msg = mensajeParaUsuario(err);
-      setError(msg);
-      toast.error("No se pudo importar el enlace", msg);
-    }
-  }
 
   async function cargarCancionMuestra() {
     setError("");
@@ -128,17 +153,39 @@ export function PaginaArchivos() {
     }
   }
 
-  const filtrados = q.data?.filter(
-    (a) =>
-      a.nombre_archivo.toLowerCase().includes(filtro.toLowerCase()) &&
-      (!origen || a.origen === origen),
-  );
+  const todos = q.data ?? [];
+  const filtrados = todos.filter((a) => {
+    if (!a.nombre_archivo.toLowerCase().includes(filtro.toLowerCase())) return false;
+    if (origen && a.origen !== origen) return false;
+    if (categoria === "audio") return categoriaActivo(a.tipo_mime) === "audio";
+    if (categoria === "video") return categoriaActivo(a.tipo_mime) === "video";
+    if (categoria === "imagen") return categoriaActivo(a.tipo_mime) === "imagen";
+    if (categoria === "resultados") return a.origen === "GENERATED";
+    return true;
+  });
+
+  // Si el usuario no está buscando por nombre, agrupamos clips/escenas intermedias de IA en un bloque plegable.
+  const mostrarTodoDirecto = Boolean(filtro.trim());
+  const principales = mostrarTodoDirecto
+    ? filtrados
+    : filtrados.filter((a) => !esIntermedioIA(a.tipo, a.origen));
+  const intermedios = mostrarTodoDirecto
+    ? []
+    : filtrados.filter((a) => esIntermedioIA(a.tipo, a.origen));
+
+  const conteos = {
+    todos: todos.length,
+    audio: todos.filter((a) => categoriaActivo(a.tipo_mime) === "audio").length,
+    video: todos.filter((a) => categoriaActivo(a.tipo_mime) === "video").length,
+    imagen: todos.filter((a) => categoriaActivo(a.tipo_mime) === "imagen").length,
+    resultados: todos.filter((a) => a.origen === "GENERATED").length,
+  };
 
   return (
     <section className="space-y-5">
       <Encabezado
         titulo="Biblioteca del proyecto"
-        descripcion="Sube desde tu equipo, importa directamente desde un enlace o carga una canción de muestra."
+        descripcion="Sube uno o varios archivos en cola, importa desde enlaces o carga una canción de muestra."
         acciones={
           <Boton
             variante="secundario"
@@ -150,217 +197,115 @@ export function PaginaArchivos() {
         }
       />
 
-      <Panel data-tour="subir-archivo" className="space-y-4">
-        <div
-          role="tablist"
-          aria-label="Cómo agregar archivos"
-          className="flex flex-wrap gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3"
-        >
-          {(
-            [
-              ["equipo", "Subir desde equipo", UploadCloud],
-              ["enlace", "Importar desde enlace", Link2],
-            ] as const
-          ).map(([clave, etiqueta, Icono]) => {
-            const activa = pestana === clave;
-            return (
-              <button
-                key={clave}
-                type="button"
-                role="tab"
-                aria-selected={activa}
-                onClick={() => {
-                  setPestana(clave);
-                  setError("");
-                }}
-                className={
-                  "inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition " +
-                  (activa
-                    ? "bg-brand-500 text-zinc-950 shadow-sm"
-                    : "bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800")
-                }
-              >
-                <Icono size={15} aria-hidden="true" />
-                {etiqueta}
-              </button>
-            );
-          })}
-        </div>
+      <PanelSubidaArchivos proyectoId={id} />
 
-        {pestana === "equipo" ? (
-          <form onSubmit={(e) => void subirArchivo(e)} className="space-y-4 animate-aparecer">
-            <ZonaArrastre
-              etiqueta="Archivo"
-              ayuda="Suelta aquí tu audio (MP3, WAV), vídeo (MP4) o imagen (JPG, PNG), o haz clic para elegir."
-              accept="audio/*,video/*,image/*"
-              archivo={archivo}
-              alElegir={elegirArchivo}
-            />
-
-            <div className="grid sm:grid-cols-[1fr_auto] gap-3 items-end">
-              <Selector
-                etiqueta="Uso del archivo"
-                name="tipo"
-                value={tipo}
-                ayuda={
-                  tipoDetectado
-                    ? "Detectado automáticamente según tu archivo; cámbialo si lo usarás para otra cosa."
-                    : "Elige una canción, vídeo o foto y completamos esto por ti."
-                }
-                onChange={(e) => {
-                  setTipo(e.target.value as TipoSubida);
-                  setTipoDetectado(false);
-                }}
-              >
-                <option value="ORIGINAL_AUDIO">Canción / Audio original</option>
-                <option value="ORIGINAL_VIDEO">Vídeo original</option>
-                <option value="FACE_SWAP_SOURCE_IMAGE">Foto para reemplazo facial</option>
-                <option value="FACE_SWAP_SOURCE_VIDEO">Vídeo para reemplazo facial</option>
-                <option value="PROJECT_COVER_IMAGE">Portada del proyecto</option>
-                <option value="STORYBOARD_SCENE_IMAGE">Imagen para escena de videoclip</option>
-                <option value="RECORDED_TAKE">Grabación de voz</option>
-              </Selector>
-
-              <Boton type="submit" cargando={subir.isPending} disabled={!archivo}>
-                Subir archivo
-              </Boton>
-            </div>
-
-            {subir.isPending && (
-              <div
-                className="space-y-1"
-                role="progressbar"
-                aria-valuenow={progreso}
-                aria-valuemax={100}
-              >
-                <div className="flex justify-between text-xs text-zinc-500">
-                  <span className="truncate">Subiendo {archivo?.name}…</span>
-                  <span className="font-semibold text-brand-600 dark:text-brand-400">
-                    {Math.round(progreso)} %
-                  </span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
-                  <div
-                    className="h-full bg-brand-500 transition-all duration-150"
-                    style={{ width: `${Math.min(100, Math.max(4, progreso))}%` }}
-                  />
-                </div>
-              </div>
-            )}
-          </form>
-        ) : (
-          <form
-            onSubmit={(e) => void importarDesdeEnlace(e)}
-            className="space-y-4 animate-aparecer"
+      {todos.length > 0 && (
+        <div className="space-y-3">
+          <div
+            role="tablist"
+            aria-label="Filtrar biblioteca por tipo"
+            className="flex flex-wrap gap-2"
           >
+            {(
+              [
+                ["todos", "Todos", Layers],
+                ["audio", "Audios", Music],
+                ["video", "Vídeos", Film],
+                ["imagen", "Imágenes", ImageIcon],
+                ["resultados", "Resultados IA", Sparkles],
+              ] as const
+            ).map(([clave, etiqueta, Icono]) => {
+              const activa = categoria === clave;
+              return (
+                <button
+                  key={clave}
+                  type="button"
+                  role="tab"
+                  aria-selected={activa}
+                  onClick={() => setCategoria(clave)}
+                  className={
+                    "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition " +
+                    (activa
+                      ? "bg-brand-500 text-zinc-950 shadow-sm"
+                      : "bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800")
+                  }
+                >
+                  <Icono size={13} aria-hidden="true" />
+                  <span>{etiqueta}</span>
+                  <span
+                    className={
+                      "rounded-full px-1.5 py-0.5 text-[11px] tabular-nums " +
+                      (activa
+                        ? "bg-zinc-950/15 text-zinc-950"
+                        : "bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400")
+                    }
+                  >
+                    {conteos[clave]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid sm:grid-cols-[1fr_200px] gap-3">
             <Campo
-              etiqueta="Enlace de audio o vídeo"
-              type="url"
-              value={urlEnlace}
-              onChange={(e) => setUrlEnlace(e.target.value)}
-              placeholder="https://... (enlace directo MP3/MP4, SoundCloud, Vimeo, Archive.org, YouTube)"
-              ayuda="Validamos el enlace de forma segura (sin redirecciones internas) y lo dejamos listo en tu biblioteca."
-              required
+              etiqueta="Buscar archivo"
+              type="search"
+              placeholder="Filtrar por nombre…"
+              value={filtro}
+              onChange={(e) => setFiltro(e.target.value)}
             />
-
-            <div
-              className="grid sm:grid-cols-2 gap-2.5"
-              role="radiogroup"
-              aria-label="Formato a importar"
-            >
-              <TarjetaOpcion
-                titulo="Solo audio (canción)"
-                descripcion="Extrae el audio listo para Karaoke o Videoclip."
-                seleccionada={modoEnlace === "audio"}
-                alElegir={() => setModoEnlace("audio")}
-              />
-              <TarjetaOpcion
-                titulo="Vídeo completo"
-                descripcion="Importa el vídeo (hasta 720p) para Reemplazo Facial o edición."
-                seleccionada={modoEnlace === "video"}
-                alElegir={() => setModoEnlace("video")}
-              />
-            </div>
-
-            <div className="grid sm:grid-cols-[1fr_auto] gap-3 items-end">
-              <Campo
-                etiqueta="Nombre personalizado (opcional)"
-                value={nombreEnlace}
-                onChange={(e) => setNombreEnlace(e.target.value)}
-                placeholder="Ej.: mi_pista_acustica"
-              />
-              <Boton type="submit" cargando={importar.isPending} disabled={!urlEnlace.trim()}>
-                <Link2 size={15} aria-hidden="true" /> Importar enlace
-              </Boton>
-            </div>
-          </form>
-        )}
-      </Panel>
-
-      {(q.data?.length ?? 0) > 0 && (
-        <div className="grid sm:grid-cols-[1fr_200px] gap-3">
-          <Campo
-            etiqueta="Buscar archivo"
-            type="search"
-            placeholder="Filtrar por nombre…"
-            value={filtro}
-            onChange={(e) => setFiltro(e.target.value)}
-          />
-          <Selector etiqueta="Origen" value={origen} onChange={(e) => setOrigen(e.target.value)}>
-            <option value="">Todos</option>
-            <option value="UPLOADED">Subidos / importados</option>
-            <option value="GENERATED">Generados por IA</option>
-          </Selector>
+            <Selector etiqueta="Origen" value={origen} onChange={(e) => setOrigen(e.target.value)}>
+              <option value="">Todos</option>
+              <option value="UPLOADED">Subidos / importados</option>
+              <option value="GENERATED">Generados por IA</option>
+            </Selector>
+          </div>
         </div>
       )}
 
       {error && <Aviso tono="error">{error}</Aviso>}
 
       <ResultadoConsulta pendiente={q.isPending} error={q.error}>
-        <div data-tour="biblioteca" className="grid xl:grid-cols-2 gap-4">
-          {filtrados?.map((a) => {
-            const est = etiquetaEstadoActivo(a.estado);
-            const dur = formatearDuracion(a.duracion_segundos);
-            return (
-              <Panel key={a.id} className="space-y-3">
-                <div className="flex justify-between items-start gap-3">
-                  <div className="min-w-0 space-y-1.5">
-                    <h2 className="font-semibold break-all leading-snug">{a.nombre_archivo}</h2>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Insignia tono="marca">{etiquetaTipoActivo(a.tipo)}</Insignia>
-                      <Insignia tono={est.tono}>{est.texto}</Insignia>
-                      <span className="text-xs text-zinc-500">
-                        {formatearTamano(a.tamano_bytes)}
-                        {dur ? ` · ${dur}` : ""}
-                      </span>
-                    </div>
-                  </div>
-                  <Boton
-                    variante="secundario"
-                    className="px-2.5 py-1.5 text-xs shrink-0"
-                    onClick={() => setPorEliminar({ id: a.id, nombre: a.nombre_archivo })}
-                  >
-                    <Trash2 size={14} aria-hidden="true" /> Eliminar
-                  </Boton>
-                </div>
+        {principales.length > 0 && (
+          <div data-tour="biblioteca" className="grid xl:grid-cols-2 gap-4">
+            {principales.map((a) => (
+              <TarjetaArchivo
+                key={a.id}
+                activo={a}
+                proyectoId={id}
+                alPedirEliminar={setPorEliminar}
+              />
+            ))}
+          </div>
+        )}
 
-                {a.estado === "READY" && (
-                  <VistaActivo id={a.id} mime={a.tipo_mime} nombre={a.nombre_archivo} />
-                )}
+        {intermedios.length > 0 && (
+          <details className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40 p-4 space-y-3">
+            <summary className="cursor-pointer text-sm font-medium text-zinc-700 dark:text-zinc-300 flex items-center gap-2 select-none">
+              <Layers size={15} className="text-brand-600 dark:text-brand-400" aria-hidden="true" />
+              <span>Escenas y archivos intermedios de IA ({intermedios.length})</span>
+            </summary>
+            <div className="grid xl:grid-cols-2 gap-4 pt-2">
+              {intermedios.map((a) => (
+                <TarjetaArchivo
+                  key={a.id}
+                  activo={a}
+                  proyectoId={id}
+                  alPedirEliminar={setPorEliminar}
+                />
+              ))}
+            </div>
+          </details>
+        )}
 
-                {a.duracion_segundos && a.estado === "READY" && (
-                  <RecortadorOnda
-                    proyectoId={id}
-                    activoId={a.id}
-                    mime={a.tipo_mime}
-                    duracionTotal={a.duracion_segundos}
-                  />
-                )}
-              </Panel>
-            );
-          })}
-        </div>
-        {q.data?.length === 0 && (
+        {todos.length > 0 && filtrados.length === 0 && (
+          <p className="text-sm text-zinc-500 text-center py-6">
+            Ningún archivo coincide con el filtro actual.
+          </p>
+        )}
+
+        {todos.length === 0 && (
           <EstadoVacio
             icono={<FolderOpen size={26} aria-hidden="true" />}
             titulo="Todavía no hay archivos"

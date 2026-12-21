@@ -171,9 +171,16 @@ class ServicioSubirActivo:
                 max_duracion_segundos=limites.max_duracion_segundos,
             )
             if activo.tipo_mime.startswith(("audio/", "video/")):
-                duracion_final = self._medidor.medir(
-                    self._almacenamiento.leer_bytes(activo.clave_objeto), activo.tipo_mime
-                )
+                ruta_fn = getattr(self._almacenamiento, "ruta_fisica", None)
+                medir_ruta_fn = getattr(self._medidor, "medir_ruta", None)
+                if callable(ruta_fn) and callable(medir_ruta_fn):
+                    duracion_final = medir_ruta_fn(
+                        ruta_fn(activo.clave_objeto), activo.tipo_mime
+                    )
+                else:
+                    duracion_final = self._medidor.medir(
+                        self._almacenamiento.leer_bytes(activo.clave_objeto), activo.tipo_mime
+                    )
             validar_tamano_y_duracion(
                 tamano_bytes=meta_obj.tamano_bytes,
                 duracion_segundos=duracion_final,

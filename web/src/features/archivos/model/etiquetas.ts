@@ -12,6 +12,8 @@ export type TipoSubida =
   | "STORYBOARD_SCENE_IMAGE"
   | "RECORDED_TAKE";
 
+export type CategoriaBiblioteca = "audio" | "video" | "imagen" | "otro";
+
 const ETIQUETAS_TIPO: Record<string, string> = {
   ORIGINAL_AUDIO: "Canción / Audio",
   ORIGINAL_VIDEO: "Vídeo",
@@ -25,16 +27,38 @@ const ETIQUETAS_TIPO: Record<string, string> = {
   FACE_SWAP_SOURCE_IMAGE: "Foto para rostro",
   FACE_SWAP_SOURCE_VIDEO: "Vídeo para rostro",
   FACE_SWAP_PREVIEW: "Vista previa facial",
+  FACE_SWAP_PREVIEW_IMAGE: "Vista previa facial",
   FACE_SWAP_RESULT_VIDEO: "Vídeo facial",
   FACE_THUMBNAIL: "Miniatura de rostro",
   STORYBOARD_SCENE_IMAGE: "Imagen de escena",
+  VIDEO_CLIP: "Clip de escena",
   GENERATED_SCENE_CLIP: "Clip de escena",
   FINAL_VIDEOCLIP: "Videoclip final",
   PROJECT_COVER_IMAGE: "Portada",
 };
 
+const TIPOS_INTERMEDIOS_IA = new Set([
+  "VIDEO_CLIP",
+  "GENERATED_SCENE_CLIP",
+  "STORYBOARD_SCENE_IMAGE",
+  "FACE_THUMBNAIL",
+  "FACE_SWAP_PREVIEW_IMAGE",
+  "FACE_SWAP_PREVIEW",
+]);
+
 export function etiquetaTipoActivo(tipo: string): string {
   return ETIQUETAS_TIPO[tipo] ?? tipo;
+}
+
+export function esIntermedioIA(tipo: string, origen: string): boolean {
+  return origen === "GENERATED" && TIPOS_INTERMEDIOS_IA.has(tipo);
+}
+
+export function categoriaActivo(mime: string): CategoriaBiblioteca {
+  if (mime.startsWith("audio/")) return "audio";
+  if (mime.startsWith("video/")) return "video";
+  if (mime.startsWith("image/")) return "imagen";
+  return "otro";
 }
 
 export function etiquetaEstadoActivo(estado: string): {

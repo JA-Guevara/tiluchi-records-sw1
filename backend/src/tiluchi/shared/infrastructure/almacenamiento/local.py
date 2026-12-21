@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import mimetypes
 import time
+import uuid
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -85,6 +86,13 @@ class AlmacenamientoLocal:
             tamano_bytes=ruta.stat().st_size,
             tipo_mime=mime or "application/octet-stream",
         )
+
+    def preparar_escritura_temporal(self, clave_objeto: str) -> tuple[Path, Path]:
+        """Devuelve (ruta_temporal, ruta_final) dentro del almacenamiento para streaming sin RAM."""
+        destino = self._ruta_segura(clave_objeto)
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        temporal = destino.parent / f".{destino.name}.{uuid.uuid4().hex}.part"
+        return temporal, destino
 
     def guardar_bytes(self, clave_objeto: str, contenido: bytes, tipo_mime: str) -> int:
         ruta = self._ruta_segura(clave_objeto)
