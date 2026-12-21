@@ -75,6 +75,7 @@ async def enviar_mensaje_asistente(
 
     async def generador() -> AsyncIterator[str]:
         acumulado: list[str] = []
+        filtro = servicio.crear_filtro_stream()
         yield formatear_evento_sse(
             "inicio",
             {
@@ -85,7 +86,12 @@ async def enviar_mensaje_asistente(
         )
         async for fragmento in iterador:
             acumulado.append(fragmento)
-            yield formatear_evento_sse("token", {"texto": fragmento})
+            visible = filtro.procesar(fragmento)
+            if visible:
+                yield formatear_evento_sse("token", {"texto": visible})
+        cola_visible = filtro.finalizar()
+        if cola_visible:
+            yield formatear_evento_sse("token", {"texto": cola_visible})
         msg, acciones = servicio.registrar_respuesta_stream(
             conv, "".join(acumulado), proveedor, validado=validado
         )

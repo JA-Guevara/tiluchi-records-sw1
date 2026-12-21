@@ -24,6 +24,7 @@ import {
   type AccionAsistente,
   type SugerenciaProactiva,
 } from "../model/contexto";
+import { TextoAsistente, limpiarTextoAsistente } from "./TextoAsistente";
 
 interface MensajeLocal {
   id: string;
@@ -387,7 +388,7 @@ export function BurbujaAsistente() {
                           aria-label="Copiar respuesta"
                           onClick={() =>
                             void navigator.clipboard
-                              ?.writeText(m.contenido)
+                              ?.writeText(limpiarTextoAsistente(m.contenido))
                               .then(() => toast.info("Respuesta copiada"))
                           }
                           className="hover:text-brand-500"
@@ -397,7 +398,15 @@ export function BurbujaAsistente() {
                       )}
                     </div>
                   )}
-                  <p>{m.contenido || (ocupado ? "Pensando…" : "")}</p>
+                  {m.rol === "assistant" ? (
+                    m.contenido ? (
+                      <TextoAsistente texto={m.contenido} />
+                    ) : ocupado ? (
+                      <p className="text-zinc-500">Pensando…</p>
+                    ) : null
+                  ) : (
+                    <p>{m.contenido}</p>
+                  )}
 
                   {m.acciones && m.acciones.length > 0 && (
                     <div className="space-y-2 pt-1">

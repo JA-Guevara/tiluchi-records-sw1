@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router";
+import { Disc3, Mic, Sparkles, SplitSquareVertical } from "lucide-react";
 import { ActivoSelector } from "@/features/archivos";
 import { ProcesoPanel } from "@/features/procesos";
 import { mensajeParaUsuario } from "@/shared/api/errores";
@@ -30,10 +31,12 @@ import {
 
 const audioTipos = ["ORIGINAL_AUDIO", "ORIGINAL_VIDEO"];
 const PASOS_KARAOKE = ["Canción", "Letra y guía", "Estilo y vista previa", "Confirmar"] as const;
+type PestanaKaraoke = "crear" | "separar" | "cantar";
 
 export function PaginaKaraoke() {
   const id = useParams().proyectoId ?? "";
   const claveBorrador = `tiluchi-karaoke-letra-${id}`;
+  const [pestana, setPestana] = useState<PestanaKaraoke>("crear");
   const [proceso, setProceso] = useState("");
   const [paso, setPaso] = useState(0);
   const [audioId, setAudioId] = useState("");
@@ -46,6 +49,8 @@ export function PaginaKaraoke() {
   const [estilo, setEstilo] = useState<EstiloKaraokeModelo>(
     () => obtenerPlantilla("clasico").estilo,
   );
+  const [volVoz, setVolVoz] = useState(1);
+  const [volPista, setVolPista] = useState(0.85);
   const [errorWizard, setErrorWizard] = useState("");
 
   const separar = useSeparar(id);
@@ -98,7 +103,7 @@ export function PaginaKaraoke() {
     <section className="space-y-5">
       <Encabezado
         titulo="Estudio de karaoke"
-        descripcion="Separa pistas, diseña subtítulos con vista previa en vivo y graba tu interpretación."
+        descripcion="Crea tu vídeo karaoke guiado, separa pistas instrumentales o graba y mezcla tu propia voz."
         acciones={
           <Link to="../archivos" className="text-brand-600 hover:underline text-sm font-medium">
             Biblioteca de archivos →
@@ -106,14 +111,48 @@ export function PaginaKaraoke() {
         }
       />
 
-      <div className="grid xl:grid-cols-12 gap-4 items-start">
-        {/* Asistente guiado por pasos (KAR-01 + KAR-03) */}
-        <Panel data-tour="crear-karaoke" className="xl:col-span-7 space-y-5">
+      {/* Pestañas claras para mostrar un solo flujo enfocado a la vez */}
+      <div
+        role="tablist"
+        aria-label="Herramientas de karaoke"
+        className="flex flex-wrap gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3"
+      >
+        {(
+          [
+            ["crear", "Crear karaoke", Sparkles],
+            ["separar", "Separar pistas", SplitSquareVertical],
+            ["cantar", "Cantar y mezclar", Mic],
+          ] as const
+        ).map(([clave, etiqueta, Icono]) => {
+          const activa = pestana === clave;
+          return (
+            <button
+              key={clave}
+              type="button"
+              role="tab"
+              aria-selected={activa}
+              onClick={() => setPestana(clave)}
+              className={
+                "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition " +
+                (activa
+                  ? "bg-brand-500 text-zinc-950 shadow-sm"
+                  : "bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800")
+              }
+            >
+              <Icono size={15} aria-hidden="true" />
+              {etiqueta}
+            </button>
+          );
+        })}
+      </div>
+
+      {pestana === "crear" && (
+        <Panel data-tour="crear-karaoke" className="space-y-5 max-w-4xl">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-semibold text-lg">Nueva producción karaoke</h2>
               <p className="text-xs text-zinc-500">
-                Sigue los pasos con valores recomendados listos para producir.
+                Ya viene con ajustes recomendados: puedes crear directo o personalizar cada paso.
               </p>
             </div>
             <Insignia tono="marca">Paso {paso + 1} de 4</Insignia>
@@ -137,28 +176,31 @@ export function PaginaKaraoke() {
                 </p>
                 <div className="grid sm:grid-cols-2 gap-3">
                   <TarjetaOpcion
-                    titulo="Máxima calidad (más lento)"
+                    titulo="Máxima calidad (recomendado)"
                     descripcion="Separa la voz con mayor limpieza y menos eco."
-                    detalle="Motor RoFormer"
                     seleccionada={calidad === "alta"}
                     alElegir={() => setCalidad("alta")}
                   />
                   <TarjetaOpcion
                     titulo="Rápido"
-                    descripcion="Ideal para pruebas veloces o demos."
-                    detalle="Motor Demucs"
+                    descripcion="Ideal para pruebas rápidas o borradores."
                     seleccionada={calidad === "rapida"}
                     alElegir={() => setCalidad("rapida")}
                   />
                 </div>
               </div>
-              <Campo
-                etiqueta="Idioma de la letra (opcional)"
+              <Selector
+                etiqueta="Idioma de la letra"
                 value={idioma}
                 onChange={(e) => setIdioma(e.target.value)}
-                placeholder="es"
-                ayuda="Deja vacío para detección automática."
-              />
+                ayuda="Si la canción mezcla idiomas, elige detección automática."
+              >
+                <option value="es">Español</option>
+                <option value="en">Inglés</option>
+                <option value="pt">Portugués</option>
+                <option value="">Detectar automáticamente</option>
+              </Selector>
+              {errorWizard && <Aviso tono="error">{errorWizard}</Aviso>}
             </div>
           )}
 
@@ -172,7 +214,7 @@ export function PaginaKaraoke() {
                   className="mt-1"
                 />
                 <span>
-                  <strong>Revisar la letra antes de generar el video</strong>
+                  <strong>Revisar la letra antes de generar el vídeo</strong>
                   <span className="block text-xs text-zinc-500">
                     Recomendado: te avisamos para corregir cualquier palabra antes de renderizar.
                   </span>
@@ -195,7 +237,7 @@ export function PaginaKaraoke() {
                   className="w-full accent-brand-500"
                 />
                 <span className="block text-xs font-normal text-zinc-500">
-                  0 % deja solo la pista instrumental; 15–25 % mantiene una voz suave de referencia.
+                  0 % deja solo instrumental; 15–25 % mantiene una voz suave de referencia.
                 </span>
               </label>
               <label className="block space-y-1.5 text-sm font-medium">
@@ -204,7 +246,7 @@ export function PaginaKaraoke() {
                   value={letraManual}
                   onChange={(e) => setLetraManual(e.target.value)}
                   rows={4}
-                  placeholder="Si ya tienes la letra exacta, pégala aquí para alinearla con el audio (se guarda un borrador automático)."
+                  placeholder="Si ya tienes la letra exacta, pégala aquí para alinearla con el audio (se guarda borrador automático)."
                   className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3.5 py-2.5 text-sm"
                 />
               </label>
@@ -352,11 +394,11 @@ export function PaginaKaraoke() {
               <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-4 text-sm space-y-1.5">
                 <p>
                   <strong>Calidad:</strong>{" "}
-                  {calidad === "alta" ? "Máxima calidad (más lento)" : "Rápido"}
+                  {calidad === "alta" ? "Máxima calidad (recomendado)" : "Rápido"}
                 </p>
                 <p>
                   <strong>Revisión de letra:</strong>{" "}
-                  {pausarRevision ? "Sí, pausar antes del video" : "Automática sin pausa"}
+                  {pausarRevision ? "Sí, pausar antes del vídeo" : "Automática sin pausa"}
                 </p>
                 <p>
                   <strong>Voz guía:</strong> {Math.round(vozGuia * 100)} % ·{" "}
@@ -373,7 +415,7 @@ export function PaginaKaraoke() {
             </div>
           )}
 
-          <div className="flex flex-wrap justify-between gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
             <Boton
               variante="secundario"
               disabled={paso === 0}
@@ -381,67 +423,92 @@ export function PaginaKaraoke() {
             >
               Anterior
             </Boton>
-            {paso < PASOS_KARAOKE.length - 1 ? (
-              <Boton onClick={() => setPaso((s) => Math.min(PASOS_KARAOKE.length - 1, s + 1))}>
-                Siguiente
-              </Boton>
-            ) : (
-              <Boton
-                cargando={karaoke.isPending}
-                disabled={!audioId}
-                onClick={() => void lanzarKaraoke()}
-              >
-                Generar karaoke (≈ 3 min de GPU)
-              </Boton>
-            )}
+            <div className="flex flex-wrap gap-2">
+              {paso === 0 && audioId && (
+                <Boton
+                  variante="secundario"
+                  cargando={karaoke.isPending}
+                  onClick={() => void lanzarKaraoke()}
+                >
+                  Crear ahora (recomendado)
+                </Boton>
+              )}
+              {paso < PASOS_KARAOKE.length - 1 ? (
+                <Boton onClick={() => setPaso((s) => Math.min(PASOS_KARAOKE.length - 1, s + 1))}>
+                  Siguiente
+                </Boton>
+              ) : (
+                <Boton
+                  cargando={karaoke.isPending}
+                  disabled={!audioId}
+                  onClick={() => void lanzarKaraoke()}
+                >
+                  Generar karaoke
+                </Boton>
+              )}
+            </div>
           </div>
         </Panel>
+      )}
 
-        {/* Columna lateral: separación rápida + grabadora */}
-        <div className="xl:col-span-5 space-y-4">
-          <Panel data-tour="separar">
-            <h2 className="font-semibold mb-3">Separar voz e instrumental</h2>
-            <Formulario
-              texto="Separar audio"
-              enviar={async (d) => {
-                const p = await separar.mutateAsync({
-                  audio_activo_id: valor(d, "audio"),
-                  calidad_separacion: valor(d, "calidad") as "alta" | "rapida",
-                });
-                setProceso(p.proceso_id);
-                toast.exito("Separación encolada");
-              }}
+      {pestana === "separar" && (
+        <Panel data-tour="separar" className="max-w-2xl space-y-3 animate-aparecer">
+          <div>
+            <h2 className="font-semibold text-lg">Separar voz e instrumental</h2>
+            <p className="text-xs text-zinc-500">
+              Obtén la pista instrumental y la pista vocal por separado sin generar subtítulos.
+            </p>
+          </div>
+          <Formulario
+            texto="Separar audio"
+            enviar={async (d) => {
+              const p = await separar.mutateAsync({
+                audio_activo_id: valor(d, "audio"),
+                calidad_separacion: valor(d, "calidad") as "alta" | "rapida",
+              });
+              setProceso(p.proceso_id);
+              toast.exito("Separación encolada");
+            }}
+          >
+            <ActivoSelector
+              proyectoId={id}
+              nombre="audio"
+              etiqueta="Audio original"
+              tipos={audioTipos}
+            />
+            <Selector
+              etiqueta="Calidad"
+              name="calidad"
+              ayuda="Máxima calidad logra una pista más limpia; Rápido demora menos."
             >
-              <ActivoSelector
-                proyectoId={id}
-                nombre="audio"
-                etiqueta="Audio original"
-                tipos={audioTipos}
-              />
-              <Selector
-                etiqueta="Calidad"
-                name="calidad"
-                ayuda="Máxima calidad logra una pista más limpia; Rápido demora menos."
-              >
-                <option value="alta">Máxima calidad (más lento)</option>
-                <option value="rapida">Rápido</option>
-              </Selector>
-            </Formulario>
-          </Panel>
+              <option value="alta">Máxima calidad (recomendado)</option>
+              <option value="rapida">Rápido</option>
+            </Selector>
+          </Formulario>
+        </Panel>
+      )}
 
+      {pestana === "cantar" && (
+        <div className="grid lg:grid-cols-2 gap-4 items-start animate-aparecer">
           <Grabadora proyectoId={id} />
 
-          <Panel>
-            <h2 className="font-semibold mb-3">Mezcla final</h2>
+          <Panel className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Disc3 size={18} className="text-brand-600 dark:text-brand-400" aria-hidden="true" />
+              <h2 className="font-semibold text-lg">Mezcla final</h2>
+            </div>
+            <p className="text-xs text-zinc-500">
+              Combina tu toma grabada con la pista instrumental y ajusta los volúmenes.
+            </p>
             <Formulario
               texto="Generar mezcla"
               enviar={async (d) => {
                 const p = await mezcla.mutateAsync({
                   instrumental_activo_id: valor(d, "instrumental"),
                   toma_activo_id: valor(d, "toma"),
-                  volumen_voz: numero(d, "voz"),
-                  volumen_pista: numero(d, "pista"),
-                  desfase_ms: numero(d, "desfase"),
+                  volumen_voz: volVoz,
+                  volumen_pista: volPista,
+                  desfase_ms: numero(d, "desfase") || 0,
                 });
                 setProceso(p.proceso_id);
                 toast.exito("Mezcla encolada");
@@ -450,40 +517,69 @@ export function PaginaKaraoke() {
               <ActivoSelector
                 proyectoId={id}
                 nombre="instrumental"
-                etiqueta="Instrumental"
+                etiqueta="Pista instrumental"
                 tipos={["INSTRUMENTAL_STEM"]}
               />
               <ActivoSelector
                 proyectoId={id}
                 nombre="toma"
-                etiqueta="Toma grabada"
+                etiqueta="Tu grabación de voz"
                 tipos={["RECORDED_TAKE"]}
               />
-              <div className="grid grid-cols-3 gap-2">
-                <Campo
-                  etiqueta="Voz"
-                  name="voz"
-                  type="number"
-                  min="0"
-                  max="2"
-                  step=".05"
-                  defaultValue="1"
-                />
-                <Campo
-                  etiqueta="Pista"
-                  name="pista"
-                  type="number"
-                  min="0"
-                  max="2"
-                  step=".05"
-                  defaultValue=".85"
-                />
-                <Campo etiqueta="Desfase (ms)" name="desfase" type="number" defaultValue="0" />
+              <div className="space-y-3">
+                <label className="block text-sm font-medium space-y-1">
+                  <span className="flex justify-between">
+                    <span>Volumen de tu voz</span>
+                    <span className="text-brand-600 dark:text-brand-400">
+                      {Math.round(volVoz * 100)} %
+                    </span>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={2}
+                    step={0.05}
+                    value={volVoz}
+                    onChange={(e) => setVolVoz(Number(e.target.value))}
+                    className="w-full accent-brand-500"
+                  />
+                </label>
+                <label className="block text-sm font-medium space-y-1">
+                  <span className="flex justify-between">
+                    <span>Volumen de la pista</span>
+                    <span className="text-brand-600 dark:text-brand-400">
+                      {Math.round(volPista * 100)} %
+                    </span>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={2}
+                    step={0.05}
+                    value={volPista}
+                    onChange={(e) => setVolPista(Number(e.target.value))}
+                    className="w-full accent-brand-500"
+                  />
+                </label>
               </div>
+              <details className="rounded-xl border border-zinc-200 dark:border-zinc-800 px-3 py-2">
+                <summary className="cursor-pointer text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                  Ajuste fino de sincronización (desfase del micrófono)
+                </summary>
+                <div className="mt-2">
+                  <Campo
+                    etiqueta="Desfase (ms)"
+                    name="desfase"
+                    type="number"
+                    defaultValue="0"
+                    ayuda="Usa valores positivos o negativos si tu voz quedó ligeramente adelantada o atrasada."
+                  />
+                </div>
+              </details>
             </Formulario>
           </Panel>
         </div>
-      </div>
+      )}
 
       <ProcesoPanel
         key={proceso}

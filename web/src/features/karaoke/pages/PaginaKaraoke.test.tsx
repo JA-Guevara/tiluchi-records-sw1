@@ -45,7 +45,9 @@ describe("PaginaKaraoke", () => {
     mostrar();
 
     expect(await screen.findByText("Estudio de karaoke")).toBeInTheDocument();
-    expect(screen.getByText("Separar voz e instrumental")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Crear karaoke/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Separar pistas/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Cantar y mezclar/i })).toBeInTheDocument();
     expect(screen.getByText("Nueva producción karaoke")).toBeInTheDocument();
   });
 });

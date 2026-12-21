@@ -44,6 +44,7 @@ describe("PaginaArchivos", () => {
     mostrar();
 
     expect(await screen.findByText("cumbia_master.wav")).toBeInTheDocument();
-    expect(screen.getByText(/ORIGINAL_AUDIO/)).toBeInTheDocument();
+    expect(screen.getByText("Canción / Audio")).toBeInTheDocument();
+    expect(screen.getByText("Listo")).toBeInTheDocument();
   });
 });

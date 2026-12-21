@@ -333,7 +333,11 @@ class _HojaAsistenteFlotanteState extends State<_HojaAsistenteFlotante> {
                                       InkWell(
                                         onTap: () {
                                           Clipboard.setData(
-                                            ClipboardData(text: m.contenido),
+                                            ClipboardData(
+                                              text: _limpiarTextoAsistente(
+                                                m.contenido,
+                                              ),
+                                            ),
                                           );
                                           mostrarMensaje(
                                             context,
@@ -347,7 +351,9 @@ class _HojaAsistenteFlotanteState extends State<_HojaAsistenteFlotante> {
                               if (!mio) const SizedBox(height: 4),
                               m.contenido.isEmpty && _c.respondiendo
                                   ? const LinearProgressIndicator()
-                                  : SelectableText(m.contenido),
+                                  : mio
+                                  ? SelectableText(m.contenido)
+                                  : _TextoFormateadoTiluchi(texto: m.contenido),
                               for (var j = 0; j < m.acciones.length; j++) ...[
                                 const SizedBox(height: 8),
                                 Card(
@@ -449,6 +455,49 @@ class _HojaAsistenteFlotanteState extends State<_HojaAsistenteFlotante> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+final _reBloqueAcciones = RegExp(
+  r'```acciones[\s\S]*?(?:```|$)',
+  caseSensitive: false,
+);
+final _reNegrita = RegExp(r'\*\*([^*]+)\*\*');
+
+String _limpiarTextoAsistente(String texto) =>
+    texto.replaceAll(_reBloqueAcciones, '').trim();
+
+class _TextoFormateadoTiluchi extends StatelessWidget {
+  const _TextoFormateadoTiluchi({required this.texto});
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    final limpio = _limpiarTextoAsistente(texto);
+    final spans = <TextSpan>[];
+    var inicio = 0;
+    for (final m in _reNegrita.allMatches(limpio)) {
+      if (m.start > inicio) {
+        spans.add(TextSpan(text: limpio.substring(inicio, m.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: m.group(1),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      );
+      inicio = m.end;
+    }
+    if (inicio < limpio.length) {
+      spans.add(TextSpan(text: limpio.substring(inicio)));
+    }
+    return SelectableText.rich(
+      TextSpan(
+        style: Theme.of(context).textTheme.bodyMedium,
+        children: spans.isEmpty ? [TextSpan(text: limpio)] : spans,
       ),
     );
   }

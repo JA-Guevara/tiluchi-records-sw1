@@ -44,14 +44,18 @@ PROMPT_SISTEMA_TILUCHI = (
     "archivos y solución de errores de procesos. Responde siempre en español claro, sin jerga "
     "técnica innecesaria, breve y accionable (puedes usar listas cortas y negritas). "
     "Nunca inventes archivos ni procesos que no estén en el contexto. "
-    "Cuando tenga sentido sugerir una acción directa confirmable por el usuario, puedes agregar "
-    "al final un bloque ```acciones con una lista JSON de objetos "
-    "{tipo, titulo, descripcion, parametros} usando únicamente los tipos: "
+    "Ante saludos o charla general (como 'hola' o 'cómo estás'), responde de forma cercana y "
+    "breve SIN incluir ningún bloque ```acciones. "
+    "Incluye al final un bloque ```acciones únicamente cuando el usuario pida hacer una tarea "
+    "concreta o necesite resolver un error o revisión pendiente, con una lista JSON de objetos "
+    "{tipo, titulo, descripcion, parametros} usando solo: "
     "abrir_pantalla, crear_proyecto, separar_audio, aplicar_ideas_guion, reintentar_proceso."
 )
 
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _BLOQUE_ACCIONES_RE = re.compile(r"```acciones\s*(\[[\s\S]*?\])\s*```", re.IGNORECASE)
+_BLOQUE_ACCIONES_ABIERTO_RE = re.compile(r"```acciones[\s\S]*$", re.IGNORECASE)
+_MARCADOR_ACCIONES = "```acciones"
 
 
 def sanear_mensaje_usuario(texto: str) -> str:
@@ -122,12 +126,57 @@ class SugerenciaPublicacion:
     proveedor: str
 
 
+class FiltroStreamingAcciones:
+    """Filtra en vivo el bloque ```acciones durante el streaming para no mostrar JSON crudo."""
+
+    def __init__(self) -> None:
+        self._pendiente = ""
+        self._ocultando = False
+
+    def procesar(self, fragmento: str) -> str:
+        if self._ocultando or not fragmento:
+            return ""
+        self._pendiente += fragmento
+        bajo = self._pendiente.lower()
+        idx = bajo.find(_MARCADOR_ACCIONES)
+        if idx != -1:
+            visible = self._pendiente[:idx].rstrip()
+            self._pendiente = ""
+            self._ocultando = True
+            return visible
+
+        # Retener solo un posible prefijo incompleto de "```acciones" al final del búfer.
+        retener = 0
+        max_prefijo = min(len(self._pendiente), len(_MARCADOR_ACCIONES) - 1)
+        for tam in range(max_prefijo, 0, -1):
+            if _MARCADOR_ACCIONES.startswith(bajo[-tam:]):
+                retener = tam
+                break
+        if retener:
+            visible = self._pendiente[:-retener]
+            self._pendiente = self._pendiente[-retener:]
+            return visible
+        visible = self._pendiente
+        self._pendiente = ""
+        return visible
+
+    def finalizar(self) -> str:
+        if self._ocultando or not self._pendiente:
+            self._pendiente = ""
+            return ""
+        restante = self._pendiente.rstrip()
+        self._pendiente = ""
+        return restante
+
+
 def extraer_acciones_de_respuesta(texto: str) -> tuple[str, list[dict[str, Any]]]:
     """Extrae un bloque ```acciones [...] ``` del texto del LLM y devuelve texto limpio + propuestas."""
     match = _BLOQUE_ACCIONES_RE.search(texto)
     if not match:
-        return texto.strip(), []
+        limpio_sin_abierto = _BLOQUE_ACCIONES_ABIERTO_RE.sub("", texto).strip()
+        return limpio_sin_abierto, []
     limpio = _BLOQUE_ACCIONES_RE.sub("", texto).strip()
+    limpio = _BLOQUE_ACCIONES_ABIERTO_RE.sub("", limpio).strip()
     try:
         datos = json.loads(match.group(1))
     except ValueError:

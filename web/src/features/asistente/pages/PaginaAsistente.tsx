@@ -26,6 +26,7 @@ import {
   useToast,
 } from "@/shared/ui";
 import { mensajeParaUsuario } from "@/shared/api/errores";
+import { TextoAsistente } from "../components/TextoAsistente";
 export function PaginaAsistente() {
   const [proyecto, setProyecto] = useState("");
   const [conv, setConv] = useState("");
@@ -159,10 +160,14 @@ export function PaginaAsistente() {
                         : "bg-zinc-100 dark:bg-zinc-800 mr-8")
                     }
                   >
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-zinc-500 mb-1">
                       {m.rol} {m.proveedor && "· " + m.proveedor}
                     </p>
-                    {m.contenido}
+                    {m.rol.toLowerCase() === "user" ? (
+                      m.contenido
+                    ) : (
+                      <TextoAsistente texto={m.contenido} />
+                    )}
                   </div>
                 ))}
               </ResultadoConsulta>
@@ -172,10 +177,10 @@ export function PaginaAsistente() {
             )}
             {(ocupado || respuesta) && (
               <div className="mr-8 bg-zinc-100 dark:bg-zinc-800 p-3 rounded-lg whitespace-pre-wrap">
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-zinc-500 mb-1">
                   {proveedor === "respaldo" ? "Guía local de respaldo" : proveedor}
                 </p>
-                {respuesta || "Preparando respuesta..."}
+                {respuesta ? <TextoAsistente texto={respuesta} /> : "Preparando respuesta..."}
               </div>
             )}
           </div>

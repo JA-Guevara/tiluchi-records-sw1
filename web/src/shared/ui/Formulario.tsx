@@ -115,12 +115,14 @@ export function Texto({
   etiqueta,
   nombre,
   valor,
+  placeholder,
   ayuda,
   requerido = false,
 }: {
   etiqueta: string;
   nombre: string;
   valor?: string;
+  placeholder?: string;
   ayuda?: string;
   requerido?: boolean;
 }) {
@@ -130,6 +132,7 @@ export function Texto({
       <textarea
         name={nombre}
         defaultValue={valor}
+        placeholder={placeholder}
         required={requerido}
         className={CAMPO + " min-h-24"}
       />

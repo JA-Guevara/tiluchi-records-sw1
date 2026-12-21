@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from tiluchi.asistente_creativo.domain.entidades import (
+    FiltroStreamingAcciones,
     extraer_acciones_de_respuesta,
     normalizar_pantalla,
     sugerir_acciones_contextuales,
@@ -96,3 +97,24 @@ def test_control_frecuencia_bloquea_exceso_y_libera_tras_ventana() -> None:
     control.verificar_y_registrar("u2")
     reloj.avanzar(61)
     control.verificar_y_registrar("u1")
+
+
+def test_filtro_streaming_oculta_bloque_acciones_incluso_dividido_en_fragmentos() -> None:
+    filtro = FiltroStreamingAcciones()
+    fragmentos = [
+        "¡Hola! Estoy listo para ayudarte con **TiluchiRecords**.\n\n`",
+        "``acc",
+        "iones\n[{\"tipo\": \"crear_proyecto\", \"titulo\": \"Demo\"}]",
+        "\n```",
+    ]
+    visible = "".join(filtro.procesar(f) for f in fragmentos) + filtro.finalizar()
+    assert visible.strip() == "¡Hola! Estoy listo para ayudarte con **TiluchiRecords**."
+    assert "acciones" not in visible
+    assert "```" not in visible
+
+
+def test_filtro_streaming_conserva_texto_normal_y_comillas_sueltas() -> None:
+    filtro = FiltroStreamingAcciones()
+    fragmentos = ["Usa el botón ", "`Separar` ", "en tu proyecto."]
+    visible = "".join(filtro.procesar(f) for f in fragmentos) + filtro.finalizar()
+    assert visible == "Usa el botón `Separar` en tu proyecto."

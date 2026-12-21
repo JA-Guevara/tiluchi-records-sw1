@@ -11,6 +11,7 @@ from tiluchi.asistente_creativo.domain.entidades import (
     AccionSugerida,
     ContextoPantalla,
     ConversacionAsistente,
+    FiltroStreamingAcciones,
     MensajeAsistente,
     extraer_acciones_de_respuesta,
     normalizar_pantalla,
@@ -278,6 +279,10 @@ class ServicioConversarAsistente:
             gpu_ocupada=gpu_ocupada,
             acciones=acciones,
         )
+
+    @staticmethod
+    def crear_filtro_stream() -> FiltroStreamingAcciones:
+        return FiltroStreamingAcciones()
 
     def preparar_stream(
         self,

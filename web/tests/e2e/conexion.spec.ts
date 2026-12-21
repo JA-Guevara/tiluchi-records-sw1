@@ -97,6 +97,7 @@ test("la web y el backend están conectados en todas las secciones", async ({ pa
   // Karaoke: crear un proceso de GPU (queda en cola porque la IA local está apagada)
   await page.getByRole("link", { name: "Karaoke", exact: true }).click();
   await expect(page).toHaveURL(/\/karaoke$/);
+  await page.getByRole("tab", { name: /Separar pistas/ }).click();
   await page
     .getByRole("combobox", { name: "Audio original", exact: true })
     .first()
@@ -126,6 +127,7 @@ test("la web y el backend están conectados en todas las secciones", async ({ pa
   // Videoclip: proceso sin GPU que el worker completa; el avance llega por SSE
   await page.getByRole("link", { name: "Videoclip", exact: true }).click();
   await expect(page).toHaveURL(/\/videoclip$/);
+  await page.getByRole("tab", { name: /Analizar canción/ }).click();
   await page
     .getByRole("combobox", { name: "Audio original", exact: true })
     .selectOption({ label: "conexion.wav" });
@@ -169,6 +171,7 @@ test("la web y el backend están conectados en todas las secciones", async ({ pa
   }
 
   // Perfil: preferencias de notificaciones y verificación del service worker Web Push
+  await page.getByRole("tab", { name: /Notificaciones/ }).click();
   await expect(page.getByRole("heading", { name: "Notificaciones" })).toBeVisible();
   const swResp = await page.request.get("/sw.js");
   expect(swResp.status()).toBe(200);
@@ -203,6 +206,7 @@ test("la web y el backend están conectados en todas las secciones", async ({ pa
 
   // Limpieza: la prueba elimina su propia cuenta para no dejar datos en la base
   await page.getByRole("link", { name: "Perfil", exact: true }).click();
+  await page.getByRole("tab", { name: /Seguridad/ }).click();
   await page.getByLabel("Contraseña actual", { exact: true }).last().fill(contrasena);
   await page.getByRole("button", { name: "Eliminar definitivamente" }).click();
   await page.getByPlaceholder("ELIMINAR").fill("ELIMINAR");

@@ -70,6 +70,7 @@ test("flujo real de registro, proyecto, archivo firmado y navegación", async ({
   await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await page.getByRole("link", { name: "Perfil", exact: true }).click();
+  await page.getByRole("tab", { name: /Seguridad/ }).click();
   await page.getByLabel("Contraseña actual", { exact: true }).last().fill(password);
   await page.getByRole("button", { name: "Eliminar definitivamente" }).click();
   await page.getByPlaceholder("ELIMINAR").fill("ELIMINAR");

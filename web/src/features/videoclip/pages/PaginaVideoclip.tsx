@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link, useLocation } from "react-router";
+import { Activity, Film } from "lucide-react";
 import { distribuirEscenas, type IdeaEscena } from "../model/escenas";
 import { ESTILOS_VIDEOCLIP, FORMATOS_VIDEOCLIP, MOVIMIENTOS_VIDEOCLIP } from "../model/estilos";
 import { ActivoSelector, useArchivos } from "@/features/archivos";
@@ -22,6 +23,11 @@ import { useAnalizarAudio, useVideoclip } from "../api/videoclip";
 import { RevisionGuion } from "../components/RevisionGuion";
 
 const PASOS_VIDEOCLIP = ["Canción e idea", "Estilo y encuadre", "Confirmar y producir"] as const;
+const IDEAS_RAPIDAS = [
+  "Un recorrido nocturno por la ciudad bajo luces neón que explotan de color en el estribillo.",
+  "Atardecer dorado en un paisaje natural con planos suaves y atmósfera íntima acústica.",
+  "Escenario de concierto futurista con siluetas, humo iluminado y cortes al ritmo de la música.",
+] as const;
 
 export function PaginaVideoclip() {
   const id = useParams().proyectoId ?? "";
@@ -29,6 +35,7 @@ export function PaginaVideoclip() {
   const ub = useLocation();
   const ideas = Array.isArray(ub.state?.ideas) ? (ub.state.ideas as IdeaEscena[]) : [];
 
+  const [pestana, setPestana] = useState<"producir" | "analizar">("producir");
   const [p, setP] = useState("");
   const [paso, setPaso] = useState(0);
   const [audioId, setAudioId] = useState("");
@@ -116,8 +123,41 @@ export function PaginaVideoclip() {
         }
       />
 
-      <div className="grid xl:grid-cols-12 gap-4 items-start">
-        <Panel data-tour="producir-video" className="xl:col-span-8 space-y-5">
+      <div
+        role="tablist"
+        aria-label="Herramientas de videoclip"
+        className="flex flex-wrap gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3"
+      >
+        {(
+          [
+            ["producir", "Crear videoclip", Film],
+            ["analizar", "Analizar canción", Activity],
+          ] as const
+        ).map(([clave, etiqueta, Icono]) => {
+          const activa = pestana === clave;
+          return (
+            <button
+              key={clave}
+              type="button"
+              role="tab"
+              aria-selected={activa}
+              onClick={() => setPestana(clave)}
+              className={
+                "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition " +
+                (activa
+                  ? "bg-brand-500 text-zinc-950 shadow-sm"
+                  : "bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800")
+              }
+            >
+              <Icono size={15} aria-hidden="true" />
+              {etiqueta}
+            </button>
+          );
+        })}
+      </div>
+
+      {pestana === "producir" && (
+        <Panel data-tour="producir-video" className="space-y-5 max-w-4xl animate-aparecer">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-semibold text-lg">Nueva producción</h2>
@@ -140,20 +180,31 @@ export function PaginaVideoclip() {
                 seleccion={audioId}
                 cambiar={setAudioId}
               />
-              <label className="block space-y-1.5 text-sm font-medium">
-                <span>Describe la idea visual</span>
-                <textarea
-                  value={idea}
-                  onChange={(e) => setIdea(e.target.value)}
-                  rows={4}
-                  placeholder="Ej.: Un recorrido nocturno por Santa Cruz bajo luces cálidas, empezando íntimo y estallando en colores en el estribillo."
-                  className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3.5 py-2.5 text-sm"
-                />
-                <span className="block text-xs font-normal text-zinc-500">
-                  Se guarda un borrador automático mientras escribes. También puedes pedirle ideas a
-                  la burbuja Tiluchi.
-                </span>
-              </label>
+              <div className="space-y-2">
+                <label className="block space-y-1.5 text-sm font-medium">
+                  <span>Describe la idea visual</span>
+                  <textarea
+                    value={idea}
+                    onChange={(e) => setIdea(e.target.value)}
+                    rows={4}
+                    placeholder="Ej.: Un recorrido nocturno bajo luces cálidas, empezando íntimo y estallando en colores en el estribillo."
+                    className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3.5 py-2.5 text-sm"
+                  />
+                </label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-zinc-500">Ejemplos rápidos:</span>
+                  {IDEAS_RAPIDAS.map((ej, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setIdea(ej)}
+                      className="rounded-full border border-zinc-300 dark:border-zinc-700 px-2.5 py-1 text-xs text-zinc-600 dark:text-zinc-300 hover:border-brand-500 hover:text-brand-600 dark:hover:text-brand-400 transition"
+                    >
+                      Idea {idx + 1}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {ideas.length > 0 && (
                 <label className="flex items-center gap-2 text-sm">
                   <input
@@ -356,12 +407,16 @@ export function PaginaVideoclip() {
             )}
           </div>
         </Panel>
+      )}
 
-        <Panel data-tour="analizar-audio" className="xl:col-span-4 space-y-3">
-          <h2 className="font-semibold">Analizar canción (ritmo y secciones)</h2>
-          <p className="text-xs text-zinc-500">
-            Mide duración, BPM y energía en segundos sin usar GPU.
-          </p>
+      {pestana === "analizar" && (
+        <Panel data-tour="analizar-audio" className="max-w-2xl space-y-3 animate-aparecer">
+          <div>
+            <h2 className="font-semibold text-lg">Analizar canción (ritmo y secciones)</h2>
+            <p className="text-xs text-zinc-500">
+              Mide duración, BPM y energía en segundos directamente en el servidor sin usar GPU.
+            </p>
+          </div>
           <Formulario
             texto="Analizar audio"
             enviar={async (d) => {
@@ -378,7 +433,7 @@ export function PaginaVideoclip() {
             />
           </Formulario>
         </Panel>
-      </div>
+      )}
 
       <ProcesoPanel
         key={p}
