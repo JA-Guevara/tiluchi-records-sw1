@@ -25,6 +25,15 @@ class Proyecto {
     creadoEn: fechaDesdeJson(json['creado_en']),
     actualizadoEn: fechaDesdeJson(json['actualizado_en']),
   );
+
+  Map<String, Object?> aJson() => {
+    'id': id,
+    'titulo': titulo,
+    'descripcion': descripcion,
+    'portada_activo_id': portadaActivoId,
+    'creado_en': creadoEn?.toIso8601String(),
+    'actualizado_en': actualizadoEn?.toIso8601String(),
+  };
 }
 
 class PaginaProyectos {

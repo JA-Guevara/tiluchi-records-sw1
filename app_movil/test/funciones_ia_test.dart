@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tiluchi_movil/compartido/cache/cache_local.dart';
 import 'package:tiluchi_movil/features/archivos/dominio/activo.dart';
 import 'package:tiluchi_movil/features/asistente/dominio/conversacion.dart';
 import 'package:tiluchi_movil/features/karaoke/dominio/plantilla_karaoke.dart';
@@ -181,6 +182,22 @@ void main() {
       expect(validarTituloProyecto(''), isNotNull);
       expect(validarTituloProyecto('x' * 151), isNotNull);
       expect(validarTituloProyecto('Mi tema'), isNull);
+    });
+
+    test('serializa proyecto y persiste en caché local (MOV-03)', () async {
+      final cache = CacheLocalMemoria();
+      const p = Proyecto(
+        id: 'p9',
+        titulo: 'Balada Demo',
+        descripcion: 'Acústica',
+      );
+      await cache.guardar('proyectos_lista', [p.aJson()]);
+      final entrada = await cache.leer('proyectos_lista');
+      expect(entrada, isNotNull);
+      final lista = entrada!.datos! as List<Object?>;
+      final leido = Proyecto.desdeJson(lista.first! as Map<String, dynamic>);
+      expect(leido.id, 'p9');
+      expect(leido.titulo, 'Balada Demo');
     });
   });
 

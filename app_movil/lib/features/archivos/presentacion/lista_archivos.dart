@@ -8,11 +8,34 @@ import '../../../compartido/widgets/estados.dart';
 import '../dominio/activo.dart';
 import 'archivos_controlador.dart';
 
-/// MRF-07 y MRF-08: archivos del proyecto, reproducir, compartir y eliminar.
+/// MRF-07 y MRF-08: archivos del proyecto, importar por enlace, muestra, reproducir y compartir.
 class ListaArchivos extends StatelessWidget {
   const ListaArchivos({super.key, required this.controlador});
 
   final ArchivosControlador controlador;
+
+  Future<void> _abrirImportarEnlace(BuildContext context) async {
+    final importado = await showModalBottomSheet<Activo>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _HojaImportarEnlace(controlador: controlador),
+    );
+    if (importado != null && context.mounted) {
+      mostrarMensaje(context, 'Importado: ${importado.nombreArchivo}');
+    }
+  }
+
+  Future<void> _cargarMuestra(BuildContext context) async {
+    try {
+      final demo = await controlador.cargarMuestra();
+      if (context.mounted) {
+        mostrarMensaje(context, 'Muestra lista: ${demo.nombreArchivo}');
+      }
+    } on ErrorApi catch (e) {
+      if (context.mounted) mostrarMensaje(context, e.mensaje);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -20,15 +43,35 @@ class ListaArchivos extends StatelessWidget {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) {
-        if (c.cargando && c.activos.isEmpty) return const Cargando();
+        if (c.cargando && c.activos.isEmpty) {
+          return const EsqueletoLista(filas: 4);
+        }
         if (c.error != null && c.activos.isEmpty) {
           return VistaError(mensaje: c.error!, alReintentar: c.cargar);
         }
         if (c.activos.isEmpty) {
-          return const EstadoVacio(
+          return EstadoVacio(
             icono: Icons.folder_open,
             titulo: 'Sin archivos todavía',
-            detalle: 'Sube un audio o un video con el botón de abajo.',
+            detalle:
+                'Sube desde tu celular, pega un enlace de audio/vídeo o carga una pista de muestra.',
+            accion: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: () => _abrirImportarEnlace(context),
+                  icon: const Icon(Icons.link),
+                  label: const Text('Importar enlace'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _cargarMuestra(context),
+                  icon: const Icon(Icons.music_note),
+                  label: const Text('Cargar muestra'),
+                ),
+              ],
+            ),
           );
         }
         return RefreshIndicator(
@@ -36,6 +79,25 @@ class ListaArchivos extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.only(bottom: 96),
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ActionChip(
+                      avatar: const Icon(Icons.link, size: 16),
+                      label: const Text('Importar enlace'),
+                      onPressed: () => _abrirImportarEnlace(context),
+                    ),
+                    ActionChip(
+                      avatar: const Icon(Icons.music_note, size: 16),
+                      label: const Text('Cargar muestra'),
+                      onPressed: () => _cargarMuestra(context),
+                    ),
+                  ],
+                ),
+              ),
               if (c.resultados.isNotEmpty) ...[
                 const _Titulo('Resultados'),
                 for (final a in c.resultados) _FilaActivo(a, c),
@@ -50,6 +112,126 @@ class ListaArchivos extends StatelessWidget {
       },
     );
   }
+}
+
+class _HojaImportarEnlace extends StatefulWidget {
+  const _HojaImportarEnlace({required this.controlador});
+
+  final ArchivosControlador controlador;
+
+  @override
+  State<_HojaImportarEnlace> createState() => _HojaImportarEnlaceState();
+}
+
+class _HojaImportarEnlaceState extends State<_HojaImportarEnlace> {
+  final _url = TextEditingController();
+  final _nombre = TextEditingController();
+  String _modo = 'audio';
+  bool _cargando = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _url.dispose();
+    _nombre.dispose();
+    super.dispose();
+  }
+
+  Future<void> _importar() async {
+    final textoUrl = _url.text.trim();
+    if (textoUrl.isEmpty) {
+      setState(() => _error = 'Pega un enlace HTTP o HTTPS válido.');
+      return;
+    }
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
+    try {
+      final activo = await widget.controlador.importarEnlace(
+        url: textoUrl,
+        modo: _modo,
+        nombre: _nombre.text,
+      );
+      if (mounted) Navigator.pop(context, activo);
+    } on ErrorApi catch (e) {
+      if (mounted) setState(() => _error = e.mensaje);
+    } finally {
+      if (mounted) setState(() => _cargando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      20,
+      4,
+      20,
+      20 + MediaQuery.viewInsetsOf(context).bottom,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Importar desde enlace',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Pega un enlace directo (.mp3/.mp4) o de SoundCloud, Vimeo, Archive.org o YouTube.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _url,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            labelText: 'Enlace (URL)',
+            hintText: 'https://...',
+          ),
+        ),
+        const SizedBox(height: 12),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'audio', label: Text('Solo audio')),
+            ButtonSegment(value: 'video', label: Text('Vídeo completo')),
+          ],
+          selected: {_modo},
+          onSelectionChanged: (s) => setState(() => _modo = s.first),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _nombre,
+          decoration: const InputDecoration(
+            labelText: 'Nombre personalizado (opcional)',
+          ),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _error!,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.error,
+              fontSize: 12,
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _cargando ? null : _importar,
+          icon: _cargando
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.download),
+          label: Text(_cargando ? 'Importando…' : 'Importar enlace'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Titulo extends StatelessWidget {

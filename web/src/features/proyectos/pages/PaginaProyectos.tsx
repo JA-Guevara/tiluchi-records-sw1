@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { FolderPlus, Plus } from "lucide-react";
 import { formatearFecha } from "@/shared/lib/formato";
 import { mensajeParaUsuario } from "@/shared/api/errores";
@@ -29,11 +29,12 @@ import {
 } from "../api/proyectos";
 
 export function PaginaProyectos() {
+  const [params, setParams] = useSearchParams();
   const [busqueda, setBusqueda] = useState("");
   const [pagina, setPagina] = useState(1);
   const [orden, setOrden] = useState<OrdenProyectos | "">("");
   const [tipo, setTipo] = useState("");
-  const [crear, setCrear] = useState(false);
+  const [crear, setCrear] = useState(() => params.get("nuevo") === "1");
   const [porEliminar, setPorEliminar] = useState<{ id: string; titulo: string } | null>(null);
   const q = useProyectos({ busqueda, pagina, ordenar_por: orden, tipo_resultado: tipo });
   const nuevo = useCrearProyecto();
@@ -62,7 +63,10 @@ export function PaginaProyectos() {
         abierto={crear}
         titulo="Nuevo proyecto"
         descripcion="Dale un nombre claro a tu producción; luego pasarás directo a subir tus archivos."
-        alCerrar={() => setCrear(false)}
+        alCerrar={() => {
+          setCrear(false);
+          if (params.has("nuevo")) setParams({}, { replace: true });
+        }}
       >
         <Formulario
           texto="Crear proyecto"

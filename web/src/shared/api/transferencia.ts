@@ -30,3 +30,9 @@ export function subirFirmado(
     xhr.send(archivo);
   });
 }
+
+export async function descargarBytesFirmados(url: string): Promise<ArrayBuffer> {
+  const resp = await globalThis.fetch(urlFirmada(url));
+  if (!resp.ok) throw new Error("No se pudo descargar la vista previa (" + resp.status + ")");
+  return resp.arrayBuffer();
+}

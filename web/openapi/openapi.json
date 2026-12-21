@@ -864,6 +864,100 @@
         }
       }
     },
+    "/api/v1/proyectos/{proyecto_id}/activos/importar-enlace": {
+      "post": {
+        "tags": [
+          "Activos Multimedia"
+        ],
+        "summary": "Importar Activo Desde Enlace",
+        "operationId": "importar_activo_desde_enlace_api_v1_proyectos__proyecto_id__activos_importar_enlace_post",
+        "parameters": [
+          {
+            "name": "proyecto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proyecto Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportarEnlaceEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivoImportadoSalida"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proyectos/{proyecto_id}/activos/muestra": {
+      "post": {
+        "tags": [
+          "Activos Multimedia"
+        ],
+        "summary": "Cargar Muestra Proyecto",
+        "operationId": "cargar_muestra_proyecto_api_v1_proyectos__proyecto_id__activos_muestra_post",
+        "parameters": [
+          {
+            "name": "proyecto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proyecto Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MuestraCargadaSalida"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/proyectos/{proyecto_id}/activos": {
       "get": {
         "tags": [
@@ -3592,6 +3686,78 @@
   },
   "components": {
     "schemas": {
+      "ActivoImportadoSalida": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "proyecto_id": {
+            "type": "string",
+            "title": "Proyecto Id"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "origen": {
+            "type": "string",
+            "title": "Origen"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "nombre_archivo": {
+            "type": "string",
+            "title": "Nombre Archivo"
+          },
+          "tipo_mime": {
+            "type": "string",
+            "title": "Tipo Mime"
+          },
+          "tamano_bytes": {
+            "type": "integer",
+            "title": "Tamano Bytes"
+          },
+          "duracion_segundos": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duracion Segundos"
+          },
+          "metadatos": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadatos"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "proyecto_id",
+          "tipo",
+          "origen",
+          "estado",
+          "nombre_archivo",
+          "tipo_mime",
+          "tamano_bytes",
+          "duracion_segundos",
+          "metadatos",
+          "creado_en"
+        ],
+        "title": "ActivoImportadoSalida"
+      },
       "ActivoItemSalida": {
         "properties": {
           "id": {
@@ -5239,6 +5405,54 @@
         ],
         "title": "IdeasGuionSalida"
       },
+      "ImportarEnlaceEntrada": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 8,
+            "title": "Url"
+          },
+          "modo": {
+            "type": "string",
+            "enum": [
+              "audio",
+              "video"
+            ],
+            "title": "Modo",
+            "default": "audio"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "nombre_opcional": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre Opcional"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "ImportarEnlaceEntrada"
+      },
       "InicioSesionEntrada": {
         "properties": {
           "correo": {
@@ -5578,6 +5792,71 @@
           "creado_en"
         ],
         "title": "MezclaProcesoSalida"
+      },
+      "MuestraCargadaSalida": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "proyecto_id": {
+            "type": "string",
+            "title": "Proyecto Id"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "origen": {
+            "type": "string",
+            "title": "Origen"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "nombre_archivo": {
+            "type": "string",
+            "title": "Nombre Archivo"
+          },
+          "tipo_mime": {
+            "type": "string",
+            "title": "Tipo Mime"
+          },
+          "tamano_bytes": {
+            "type": "integer",
+            "title": "Tamano Bytes"
+          },
+          "duracion_segundos": {
+            "type": "number",
+            "title": "Duracion Segundos"
+          },
+          "metadatos": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadatos"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "proyecto_id",
+          "tipo",
+          "origen",
+          "estado",
+          "nombre_archivo",
+          "tipo_mime",
+          "tamano_bytes",
+          "duracion_segundos",
+          "metadatos",
+          "creado_en"
+        ],
+        "title": "MuestraCargadaSalida"
       },
       "PalabraEditadaEntrada": {
         "properties": {

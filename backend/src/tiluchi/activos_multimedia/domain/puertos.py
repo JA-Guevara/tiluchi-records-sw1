@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Literal, Protocol
 
 from tiluchi.activos_multimedia.domain.entidades import (
     ActivoMultimedia,
@@ -59,3 +60,24 @@ class RecortadorMediaPort(Protocol):
 
 class MedidorDuracionPort(Protocol):
     def medir(self, contenido: bytes, tipo_mime: str) -> float: ...
+
+
+@dataclass(frozen=True)
+class ResultadoDescargaExterna:
+    contenido: bytes
+    nombre_archivo: str
+    tipo_mime: str
+    titulo: str | None = None
+    plataforma: str | None = None
+
+
+class DescargadorExternoPort(Protocol):
+    """Puerto para importar audio o video desde un enlace externo (HTTP directo o plataforma)."""
+
+    def descargar(
+        self,
+        url: str,
+        *,
+        modo: Literal["audio", "video"],
+        max_bytes: int,
+    ) -> ResultadoDescargaExterna: ...

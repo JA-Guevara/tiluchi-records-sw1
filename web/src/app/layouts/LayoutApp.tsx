@@ -5,6 +5,7 @@ import { BotonGuia } from "@/features/ayuda";
 import { BurbujaAsistente } from "@/features/asistente";
 import { BandejaAvisos, desactivarPush } from "@/features/notificaciones";
 import { Boton } from "@/shared/ui";
+import { PaletaComandos } from "../components/PaletaComandos";
 import {
   LayoutDashboard,
   FolderOpen,
@@ -91,6 +92,7 @@ export function LayoutApp() {
           <Menu />
         </button>
         <div className="flex gap-3 items-center">
+          <PaletaComandos />
           <BotonGuia />
           <BandejaAvisos />
           <Boton

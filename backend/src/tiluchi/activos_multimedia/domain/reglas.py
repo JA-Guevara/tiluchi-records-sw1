@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+import io
+import ipaddress
+import math
 import re
+import struct
+import wave
+from urllib.parse import urlparse
 
 from tiluchi.shared.domain.enums import MediaAssetKind
 from tiluchi.shared.domain.errores import ValidationError
@@ -140,3 +146,105 @@ def validar_rango_recorte(
             f"El tiempo de fin ({fin_segundos}s) excede la duración ({duracion_total:.1f}s).",
             code="TRIM_OUT_OF_BOUNDS",
         )
+
+
+_HOSTS_BLOQUEADOS = {
+    "localhost",
+    "localhost.localdomain",
+    "metadata.google.internal",
+    "metadata",
+}
+
+
+def validar_ip_publica(ip_texto: str) -> None:
+    """Impide SSRF hacia loopback, redes privadas o metadata cloud (169.254.169.254)."""
+    ip = ipaddress.ip_address(ip_texto)
+    if (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    ):
+        raise ValidationError(
+            "El enlace apunta a una dirección de red privada o restringida.",
+            code="URL_BLOCKED_SSRF",
+        )
+
+
+def validar_url_externa(url: str) -> str:
+    """Valida esquema HTTP(S), longitud y bloquea destinos internos (SSRF) en dominio puro."""
+    limpia = url.strip()
+    if not limpia or len(limpia) > 2048:
+        raise ValidationError(
+            "Ingresa un enlace HTTP o HTTPS válido (máximo 2048 caracteres).",
+            code="INVALID_URL",
+        )
+    partes = urlparse(limpia)
+    if partes.scheme.lower() not in {"http", "https"}:
+        raise ValidationError(
+            "Solo se permiten enlaces que empiecen con http:// o https://.",
+            code="UNSUPPORTED_URL_SCHEME",
+        )
+    if partes.username or partes.password:
+        raise ValidationError(
+            "El enlace no puede incluir usuario ni contraseña embebidos.",
+            code="URL_CREDENTIALS_FORBIDDEN",
+        )
+    host = (partes.hostname or "").strip().lower().rstrip(".")
+    if not host:
+        raise ValidationError("El enlace no contiene un dominio válido.", code="INVALID_URL")
+    if (
+        host in _HOSTS_BLOQUEADOS
+        or host.endswith(".local")
+        or host.endswith(".localhost")
+        or host.endswith(".internal")
+    ):
+        raise ValidationError(
+            "No se permiten enlaces hacia servidores internos o locales.",
+            code="URL_BLOCKED_SSRF",
+        )
+    try:
+        validar_ip_publica(host)
+    except ValueError:
+        pass
+    return limpia
+
+
+def generar_wav_muestra_musical(duracion_segundos: float = 12.0, tasa: int = 22050) -> bytes:
+    """Genera una pista armónica WAV de muestra (AYU-03) en Python puro, sin archivos externos."""
+    total_muestras = int(duracion_segundos * tasa)
+    # Progresión cálida de 4 acordes (Am - F - C - G) de 3 segundos cada uno
+    acordes = [
+        (220.0, 261.63, 329.63),
+        (174.61, 220.0, 261.63),
+        (261.63, 329.63, 392.0),
+        (196.0, 246.94, 293.66),
+    ]
+    muestras = bytearray()
+    for i in range(total_muestras):
+        t = i / tasa
+        idx_acorde = min(len(acordes) - 1, int(t // 3.0))
+        t_local = t % 3.0
+        # Envolvente suave + pulso rítmico cada 0.5 s (120 BPM)
+        ataque = min(1.0, t_local / 0.08)
+        caida = max(0.25, 1.0 - (t_local / 3.2) * 0.55)
+        pulso = 0.78 + 0.22 * math.sin(2.0 * math.pi * 2.0 * t)
+        f1, f2, f3 = acordes[idx_acorde]
+        onda = (
+            0.42 * math.sin(2.0 * math.pi * f1 * t)
+            + 0.30 * math.sin(2.0 * math.pi * f2 * t)
+            + 0.22 * math.sin(2.0 * math.pi * f3 * t)
+            + 0.06 * math.sin(2.0 * math.pi * (f1 * 2.0) * t)
+        )
+        muestra = int(max(-1.0, min(1.0, onda * ataque * caida * pulso * 0.65)) * 32767)
+        muestras.extend(struct.pack("<h", muestra))
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(tasa)
+        wf.writeframes(bytes(muestras))
+    return buf.getvalue()

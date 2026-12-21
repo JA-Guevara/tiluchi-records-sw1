@@ -142,11 +142,41 @@ class _PantallaProyectosState extends State<PantallaProyectos> {
                 if (indice == 0) {
                   final r = c.resumen;
                   final ultimo = c.proyectos.firstOrNull;
-                  if ((r == null && ultimo == null) || c.busqueda.isNotEmpty) {
+                  if ((r == null && ultimo == null && !c.desdeCache) ||
+                      c.busqueda.isNotEmpty) {
                     return const SizedBox.shrink();
                   }
+                  final sinc = c.ultimaSincronizacion;
+                  final horaSinc = sinc == null
+                      ? ''
+                      : ' (${sinc.hour.toString().padLeft(2, '0')}:${sinc.minute.toString().padLeft(2, '0')})';
                   return Column(
                     children: [
+                      if (c.desdeCache)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.cloud_off, size: 16),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Mostrando datos guardados$horaSinc. Desliza para actualizar.',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       if (r != null) _CabeceraPanel(resumen: r),
                       if (ultimo != null)
                         _TarjetaContinuar(

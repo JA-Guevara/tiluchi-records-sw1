@@ -135,6 +135,46 @@ class ArchivosApi {
   Future<void> eliminar(String activoId) =>
       _api.delete('$prefijoApi/activos/$activoId');
 
+  /// Importa audio o vídeo directamente desde un enlace público.
+  Future<Activo> importarEnlace(
+    String proyectoId, {
+    required String url,
+    String modo = 'audio',
+    String? nombre,
+  }) async {
+    final datos = await _api.post(
+      '$prefijoApi/proyectos/$proyectoId/activos/importar-enlace',
+      cuerpo: {
+        'url': url.trim(),
+        'modo': modo,
+        if (nombre != null && nombre.trim().isNotEmpty)
+          'nombre_opcional': nombre.trim(),
+      },
+    );
+    if (datos is! Map<String, dynamic>) {
+      throw const ErrorApi(
+        TipoErrorApi.respuestaInvalida,
+        'El servidor no devolvió el archivo importado.',
+      );
+    }
+    return Activo.desdeJson(datos);
+  }
+
+  /// Carga una canción de muestra (AYU-03) para probar el estudio en 1 clic.
+  Future<Activo> cargarMuestra(String proyectoId) async {
+    final datos = await _api.post(
+      '$prefijoApi/proyectos/$proyectoId/activos/muestra',
+      cuerpo: const <String, Object?>{},
+    );
+    if (datos is! Map<String, dynamic>) {
+      throw const ErrorApi(
+        TipoErrorApi.respuestaInvalida,
+        'El servidor no devolvió la pista de muestra.',
+      );
+    }
+    return Activo.desdeJson(datos);
+  }
+
   Future<UrlTemporal> _urlTemporal(String activoId, String tipo) async {
     final datos = await _api.get('$prefijoApi/activos/$activoId/$tipo');
     if (datos is! Map<String, dynamic>) {

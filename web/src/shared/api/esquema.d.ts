@@ -265,6 +265,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/proyectos/{proyecto_id}/activos/importar-enlace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Importar Activo Desde Enlace */
+        post: operations["importar_activo_desde_enlace_api_v1_proyectos__proyecto_id__activos_importar_enlace_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/proyectos/{proyecto_id}/activos/muestra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cargar Muestra Proyecto */
+        post: operations["cargar_muestra_proyecto_api_v1_proyectos__proyecto_id__activos_muestra_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/proyectos/{proyecto_id}/activos": {
         parameters: {
             query?: never;
@@ -1142,6 +1176,36 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivoImportadoSalida */
+        ActivoImportadoSalida: {
+            /** Id */
+            id: string;
+            /** Proyecto Id */
+            proyecto_id: string;
+            /** Tipo */
+            tipo: string;
+            /** Origen */
+            origen: string;
+            /** Estado */
+            estado: string;
+            /** Nombre Archivo */
+            nombre_archivo: string;
+            /** Tipo Mime */
+            tipo_mime: string;
+            /** Tamano Bytes */
+            tamano_bytes: number;
+            /** Duracion Segundos */
+            duracion_segundos: number | null;
+            /** Metadatos */
+            metadatos: {
+                [key: string]: unknown;
+            };
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+        };
         /** ActivoItemSalida */
         ActivoItemSalida: {
             /** Id */
@@ -1760,6 +1824,21 @@ export interface components {
             /** Escenas */
             escenas: components["schemas"]["EscenaPropuestaSalida"][];
         };
+        /** ImportarEnlaceEntrada */
+        ImportarEnlaceEntrada: {
+            /** Url */
+            url: string;
+            /**
+             * Modo
+             * @default audio
+             * @enum {string}
+             */
+            modo: "audio" | "video";
+            /** Tipo */
+            tipo?: string | null;
+            /** Nombre Opcional */
+            nombre_opcional?: string | null;
+        };
         /** InicioSesionEntrada */
         InicioSesionEntrada: {
             /**
@@ -1889,6 +1968,36 @@ export interface components {
             tipo: string;
             /** Estado */
             estado: string;
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+        };
+        /** MuestraCargadaSalida */
+        MuestraCargadaSalida: {
+            /** Id */
+            id: string;
+            /** Proyecto Id */
+            proyecto_id: string;
+            /** Tipo */
+            tipo: string;
+            /** Origen */
+            origen: string;
+            /** Estado */
+            estado: string;
+            /** Nombre Archivo */
+            nombre_archivo: string;
+            /** Tipo Mime */
+            tipo_mime: string;
+            /** Tamano Bytes */
+            tamano_bytes: number;
+            /** Duracion Segundos */
+            duracion_segundos: number;
+            /** Metadatos */
+            metadatos: {
+                [key: string]: unknown;
+            };
             /**
              * Creado En
              * Format: date-time
@@ -3359,6 +3468,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivoSalida"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    importar_activo_desde_enlace_api_v1_proyectos__proyecto_id__activos_importar_enlace_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proyecto_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportarEnlaceEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivoImportadoSalida"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cargar_muestra_proyecto_api_v1_proyectos__proyecto_id__activos_muestra_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proyecto_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MuestraCargadaSalida"];
                 };
             };
             /** @description Validation Error */

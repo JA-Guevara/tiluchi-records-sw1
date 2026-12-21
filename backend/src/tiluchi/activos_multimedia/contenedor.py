@@ -7,20 +7,26 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session, sessionmaker
 
 from tiluchi.activos_multimedia.domain.puertos import (
+    DescargadorExternoPort,
     LimitesUsuarioActivosPort,
     MedidorDuracionPort,
     RecortadorMediaPort,
     RepositorioActivosPort,
     VerificadorActivoEnUsoPort,
 )
+from tiluchi.activos_multimedia.features.cargar_muestra.service import ServicioCargarMuestra
 from tiluchi.activos_multimedia.features.gestionar_activos.service import (
     ServicioGestionarActivos,
+)
+from tiluchi.activos_multimedia.features.importar_desde_enlace.service import (
+    ServicioImportarDesdeEnlace,
 )
 from tiluchi.activos_multimedia.features.limpiar_temporales.service import (
     ServicioLimpiarTemporales,
 )
 from tiluchi.activos_multimedia.features.recortar_activo.service import ServicioRecortarActivo
 from tiluchi.activos_multimedia.features.subir_activo.service import ServicioSubirActivo
+from tiluchi.activos_multimedia.infrastructure.descargador_enlace import DescargadorExternoReal
 from tiluchi.activos_multimedia.infrastructure.medidor_ffprobe import MedidorFfprobe
 from tiluchi.activos_multimedia.infrastructure.recortador_ffmpeg import RecortadorFfmpeg
 from tiluchi.activos_multimedia.infrastructure.repositorios import RepositorioActivosSql
@@ -35,6 +41,7 @@ class EstadoActivosMultimedia:
     bus: BusEventosPort
     recortador: RecortadorMediaPort
     medidor: MedidorDuracionPort
+    descargador: DescargadorExternoPort
     verificador_uso: VerificadorActivoEnUsoPort | None = None
     limites: LimitesUsuarioActivosPort | None = None
 
@@ -52,6 +59,7 @@ def configurar(
     reloj: RelojPort,
     bus: BusEventosPort,
     recortador: RecortadorMediaPort | None = None,
+    descargador: DescargadorExternoPort | None = None,
     verificador_uso: VerificadorActivoEnUsoPort | None = None,
     limites: LimitesUsuarioActivosPort | None = None,
 ) -> EstadoActivosMultimedia:
@@ -63,6 +71,7 @@ def configurar(
         bus=bus,
         recortador=recortador or RecortadorFfmpeg(ffmpeg_path),
         medidor=medidor or MedidorFfprobe(ffprobe_path),
+        descargador=descargador or DescargadorExternoReal(ffmpeg_path),
         verificador_uso=verificador_uso,
         limites=limites,
     )
@@ -121,6 +130,27 @@ def servicio_recortar_activo() -> ServicioRecortarActivo:
 def servicio_limpiar_temporales() -> ServicioLimpiarTemporales:
     e = obtener_estado()
     return ServicioLimpiarTemporales(
+        activos=e.activos,
+        almacenamiento=e.almacenamiento,
+        reloj=e.reloj,
+    )
+
+
+def servicio_importar_desde_enlace() -> ServicioImportarDesdeEnlace:
+    e = obtener_estado()
+    return ServicioImportarDesdeEnlace(
+        activos=e.activos,
+        almacenamiento=e.almacenamiento,
+        descargador=e.descargador,
+        medidor=e.medidor,
+        reloj=e.reloj,
+        limites=e.limites,
+    )
+
+
+def servicio_cargar_muestra() -> ServicioCargarMuestra:
+    e = obtener_estado()
+    return ServicioCargarMuestra(
         activos=e.activos,
         almacenamiento=e.almacenamiento,
         reloj=e.reloj,

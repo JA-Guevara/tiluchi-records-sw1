@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { useParams } from "react-router";
-import { FolderOpen, Scissors, Trash2 } from "lucide-react";
-import { useArchivos, useSubirActivo, useEliminarActivo, useRecortar } from "../api/archivos";
+import { FolderOpen, Link2, Music2, Trash2, UploadCloud } from "lucide-react";
+import {
+  useArchivos,
+  useCargarMuestra,
+  useEliminarActivo,
+  useImportarEnlace,
+  useSubirActivo,
+} from "../api/archivos";
+import { RecortadorOnda } from "../components/RecortadorOnda";
 import { VistaActivo } from "../components/VistaActivo";
 import {
   etiquetaEstadoActivo,
@@ -15,7 +22,6 @@ import {
   Panel,
   Encabezado,
   ResultadoConsulta,
-  Formulario,
   Campo,
   Selector,
   Boton,
@@ -23,24 +29,33 @@ import {
   DialogoConfirmacion,
   EstadoVacio,
   Insignia,
+  TarjetaOpcion,
   ZonaArrastre,
   useToast,
-  valor,
-  numero,
 } from "@/shared/ui";
 import { mensajeParaUsuario } from "@/shared/api/errores";
+
+type ModoIngreso = "equipo" | "enlace";
 
 export function PaginaArchivos() {
   const id = useParams().proyectoId ?? "";
   const q = useArchivos(id);
   const subir = useSubirActivo(id);
+  const importar = useImportarEnlace(id);
+  const muestra = useCargarMuestra(id);
   const eliminar = useEliminarActivo(id);
-  const recortar = useRecortar(id);
   const toast = useToast();
+
+  const [pestana, setPestana] = useState<ModoIngreso>("equipo");
   const [archivo, setArchivo] = useState<File | null>(null);
   const [tipo, setTipo] = useState<TipoSubida>("ORIGINAL_AUDIO");
   const [tipoDetectado, setTipoDetectado] = useState(false);
   const [progreso, setProgreso] = useState(0);
+
+  const [urlEnlace, setUrlEnlace] = useState("");
+  const [modoEnlace, setModoEnlace] = useState<"audio" | "video">("audio");
+  const [nombreEnlace, setNombreEnlace] = useState("");
+
   const [filtro, setFiltro] = useState("");
   const [origen, setOrigen] = useState("");
   const [error, setError] = useState("");
@@ -78,6 +93,41 @@ export function PaginaArchivos() {
     }
   }
 
+  async function importarDesdeEnlace(e: React.FormEvent) {
+    e.preventDefault();
+    if (!urlEnlace.trim()) {
+      setError("Pega un enlace HTTP o HTTPS válido.");
+      return;
+    }
+    setError("");
+    try {
+      const res = await importar.mutateAsync({
+        url: urlEnlace.trim(),
+        modo: modoEnlace,
+        nombre_opcional: nombreEnlace.trim() || null,
+      });
+      toast.exito("Enlace importado", res.nombre_archivo);
+      setUrlEnlace("");
+      setNombreEnlace("");
+    } catch (err) {
+      const msg = mensajeParaUsuario(err);
+      setError(msg);
+      toast.error("No se pudo importar el enlace", msg);
+    }
+  }
+
+  async function cargarCancionMuestra() {
+    setError("");
+    try {
+      const res = await muestra.mutateAsync();
+      toast.exito("Pista de muestra lista", `${res.nombre_archivo} (12 s) añadida al proyecto.`);
+    } catch (err) {
+      const msg = mensajeParaUsuario(err);
+      setError(msg);
+      toast.error("No se pudo cargar la muestra", msg);
+    }
+  }
+
   const filtrados = q.data?.filter(
     (a) =>
       a.nombre_archivo.toLowerCase().includes(filtro.toLowerCase()) &&
@@ -88,70 +138,163 @@ export function PaginaArchivos() {
     <section className="space-y-5">
       <Encabezado
         titulo="Biblioteca del proyecto"
-        descripcion="Arrastra tu canción, vídeo o foto; detectamos automáticamente para qué sirve."
+        descripcion="Sube desde tu equipo, importa directamente desde un enlace o carga una canción de muestra."
+        acciones={
+          <Boton
+            variante="secundario"
+            cargando={muestra.isPending}
+            onClick={() => void cargarCancionMuestra()}
+          >
+            <Music2 size={15} aria-hidden="true" /> Cargar canción de muestra
+          </Boton>
+        }
       />
 
       <Panel data-tour="subir-archivo" className="space-y-4">
-        <form onSubmit={(e) => void subirArchivo(e)} className="space-y-4">
-          <ZonaArrastre
-            etiqueta="Archivo"
-            ayuda="Suelta aquí tu audio (MP3, WAV), vídeo (MP4) o imagen (JPG, PNG), o haz clic para elegir."
-            accept="audio/*,video/*,image/*"
-            archivo={archivo}
-            alElegir={elegirArchivo}
-          />
+        <div
+          role="tablist"
+          aria-label="Cómo agregar archivos"
+          className="flex flex-wrap gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3"
+        >
+          {(
+            [
+              ["equipo", "Subir desde equipo", UploadCloud],
+              ["enlace", "Importar desde enlace", Link2],
+            ] as const
+          ).map(([clave, etiqueta, Icono]) => {
+            const activa = pestana === clave;
+            return (
+              <button
+                key={clave}
+                type="button"
+                role="tab"
+                aria-selected={activa}
+                onClick={() => {
+                  setPestana(clave);
+                  setError("");
+                }}
+                className={
+                  "inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition " +
+                  (activa
+                    ? "bg-brand-500 text-zinc-950 shadow-sm"
+                    : "bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800")
+                }
+              >
+                <Icono size={15} aria-hidden="true" />
+                {etiqueta}
+              </button>
+            );
+          })}
+        </div>
 
-          <div className="grid sm:grid-cols-[1fr_auto] gap-3 items-end">
-            <Selector
-              etiqueta="Uso del archivo"
-              name="tipo"
-              value={tipo}
-              ayuda={
-                tipoDetectado
-                  ? "Detectado automáticamente según tu archivo; cámbialo si lo usarás para otra cosa."
-                  : "Elige una canción, vídeo o foto y completamos esto por ti."
-              }
-              onChange={(e) => {
-                setTipo(e.target.value as TipoSubida);
-                setTipoDetectado(false);
-              }}
-            >
-              <option value="ORIGINAL_AUDIO">Canción / Audio original</option>
-              <option value="ORIGINAL_VIDEO">Vídeo original</option>
-              <option value="FACE_SWAP_SOURCE_IMAGE">Foto para reemplazo facial</option>
-              <option value="FACE_SWAP_SOURCE_VIDEO">Vídeo para reemplazo facial</option>
-              <option value="PROJECT_COVER_IMAGE">Portada del proyecto</option>
-              <option value="STORYBOARD_SCENE_IMAGE">Imagen para escena de videoclip</option>
-              <option value="RECORDED_TAKE">Grabación de voz</option>
-            </Selector>
+        {pestana === "equipo" ? (
+          <form onSubmit={(e) => void subirArchivo(e)} className="space-y-4 animate-aparecer">
+            <ZonaArrastre
+              etiqueta="Archivo"
+              ayuda="Suelta aquí tu audio (MP3, WAV), vídeo (MP4) o imagen (JPG, PNG), o haz clic para elegir."
+              accept="audio/*,video/*,image/*"
+              archivo={archivo}
+              alElegir={elegirArchivo}
+            />
 
-            <Boton type="submit" cargando={subir.isPending} disabled={!archivo}>
-              Subir archivo
-            </Boton>
-          </div>
+            <div className="grid sm:grid-cols-[1fr_auto] gap-3 items-end">
+              <Selector
+                etiqueta="Uso del archivo"
+                name="tipo"
+                value={tipo}
+                ayuda={
+                  tipoDetectado
+                    ? "Detectado automáticamente según tu archivo; cámbialo si lo usarás para otra cosa."
+                    : "Elige una canción, vídeo o foto y completamos esto por ti."
+                }
+                onChange={(e) => {
+                  setTipo(e.target.value as TipoSubida);
+                  setTipoDetectado(false);
+                }}
+              >
+                <option value="ORIGINAL_AUDIO">Canción / Audio original</option>
+                <option value="ORIGINAL_VIDEO">Vídeo original</option>
+                <option value="FACE_SWAP_SOURCE_IMAGE">Foto para reemplazo facial</option>
+                <option value="FACE_SWAP_SOURCE_VIDEO">Vídeo para reemplazo facial</option>
+                <option value="PROJECT_COVER_IMAGE">Portada del proyecto</option>
+                <option value="STORYBOARD_SCENE_IMAGE">Imagen para escena de videoclip</option>
+                <option value="RECORDED_TAKE">Grabación de voz</option>
+              </Selector>
 
-          {subir.isPending && (
-            <div
-              className="space-y-1"
-              role="progressbar"
-              aria-valuenow={progreso}
-              aria-valuemax={100}
-            >
-              <div className="flex justify-between text-xs text-zinc-500">
-                <span className="truncate">Subiendo {archivo?.name}…</span>
-                <span className="font-semibold text-brand-600 dark:text-brand-400">
-                  {Math.round(progreso)} %
-                </span>
-              </div>
-              <div className="h-2 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
-                <div
-                  className="h-full bg-brand-500 transition-all duration-150"
-                  style={{ width: `${Math.min(100, Math.max(4, progreso))}%` }}
-                />
-              </div>
+              <Boton type="submit" cargando={subir.isPending} disabled={!archivo}>
+                Subir archivo
+              </Boton>
             </div>
-          )}
-        </form>
+
+            {subir.isPending && (
+              <div
+                className="space-y-1"
+                role="progressbar"
+                aria-valuenow={progreso}
+                aria-valuemax={100}
+              >
+                <div className="flex justify-between text-xs text-zinc-500">
+                  <span className="truncate">Subiendo {archivo?.name}…</span>
+                  <span className="font-semibold text-brand-600 dark:text-brand-400">
+                    {Math.round(progreso)} %
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                  <div
+                    className="h-full bg-brand-500 transition-all duration-150"
+                    style={{ width: `${Math.min(100, Math.max(4, progreso))}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </form>
+        ) : (
+          <form
+            onSubmit={(e) => void importarDesdeEnlace(e)}
+            className="space-y-4 animate-aparecer"
+          >
+            <Campo
+              etiqueta="Enlace de audio o vídeo"
+              type="url"
+              value={urlEnlace}
+              onChange={(e) => setUrlEnlace(e.target.value)}
+              placeholder="https://... (enlace directo MP3/MP4, SoundCloud, Vimeo, Archive.org, YouTube)"
+              ayuda="Validamos el enlace de forma segura (sin redirecciones internas) y lo dejamos listo en tu biblioteca."
+              required
+            />
+
+            <div
+              className="grid sm:grid-cols-2 gap-2.5"
+              role="radiogroup"
+              aria-label="Formato a importar"
+            >
+              <TarjetaOpcion
+                titulo="Solo audio (canción)"
+                descripcion="Extrae el audio listo para Karaoke o Videoclip."
+                seleccionada={modoEnlace === "audio"}
+                alElegir={() => setModoEnlace("audio")}
+              />
+              <TarjetaOpcion
+                titulo="Vídeo completo"
+                descripcion="Importa el vídeo (hasta 720p) para Reemplazo Facial o edición."
+                seleccionada={modoEnlace === "video"}
+                alElegir={() => setModoEnlace("video")}
+              />
+            </div>
+
+            <div className="grid sm:grid-cols-[1fr_auto] gap-3 items-end">
+              <Campo
+                etiqueta="Nombre personalizado (opcional)"
+                value={nombreEnlace}
+                onChange={(e) => setNombreEnlace(e.target.value)}
+                placeholder="Ej.: mi_pista_acustica"
+              />
+              <Boton type="submit" cargando={importar.isPending} disabled={!urlEnlace.trim()}>
+                <Link2 size={15} aria-hidden="true" /> Importar enlace
+              </Boton>
+            </div>
+          </form>
+        )}
       </Panel>
 
       {(q.data?.length ?? 0) > 0 && (
@@ -165,7 +308,7 @@ export function PaginaArchivos() {
           />
           <Selector etiqueta="Origen" value={origen} onChange={(e) => setOrigen(e.target.value)}>
             <option value="">Todos</option>
-            <option value="UPLOADED">Subidos por ti</option>
+            <option value="UPLOADED">Subidos / importados</option>
             <option value="GENERATED">Generados por IA</option>
           </Selector>
         </div>
@@ -206,53 +349,12 @@ export function PaginaArchivos() {
                 )}
 
                 {a.duracion_segundos && a.estado === "READY" && (
-                  <details className="rounded-xl border border-zinc-200 dark:border-zinc-800 px-3 py-2">
-                    <summary className="cursor-pointer text-xs font-medium text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5">
-                      <Scissors size={13} aria-hidden="true" /> Recortar inicio y fin
-                    </summary>
-                    <div className="mt-3">
-                      <Formulario
-                        texto="Guardar recorte"
-                        enviar={(d) =>
-                          recortar.mutateAsync({
-                            activo_id: a.id,
-                            body: {
-                              inicio_segundos: numero(d, "inicio"),
-                              fin_segundos: numero(d, "fin"),
-                              nombre_salida: valor(d, "nombre") || null,
-                            },
-                          })
-                        }
-                      >
-                        <div className="grid grid-cols-2 gap-2">
-                          <Campo
-                            etiqueta="Inicio (s)"
-                            name="inicio"
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            defaultValue="0"
-                            required
-                          />
-                          <Campo
-                            etiqueta="Fin (s)"
-                            name="fin"
-                            type="number"
-                            step="0.01"
-                            min="0.01"
-                            max={a.duracion_segundos}
-                            defaultValue={a.duracion_segundos}
-                            required
-                          />
-                        </div>
-                        <Campo
-                          etiqueta="Nombre del recorte (opcional)"
-                          name="nombre"
-                          placeholder="Ej.: estribillo.wav"
-                        />
-                      </Formulario>
-                    </div>
-                  </details>
+                  <RecortadorOnda
+                    proyectoId={id}
+                    activoId={a.id}
+                    mime={a.tipo_mime}
+                    duracionTotal={a.duracion_segundos}
+                  />
                 )}
               </Panel>
             );
@@ -262,7 +364,9 @@ export function PaginaArchivos() {
           <EstadoVacio
             icono={<FolderOpen size={26} aria-hidden="true" />}
             titulo="Todavía no hay archivos"
-            descripcion="Arrastra tu primera canción, vídeo o foto en la zona superior para empezar a producir."
+            descripcion="Arrastra tu canción, pega un enlace arriba o carga nuestra pista de muestra para empezar en 1 segundo."
+            textoAccion="Cargar canción de muestra"
+            alAccionar={() => void cargarCancionMuestra()}
           />
         )}
       </ResultadoConsulta>

@@ -81,7 +81,47 @@ export function PaginaPanel() {
               ))}
             </div>
 
-            {/* PAN-01 y PAN-02: Continuar donde lo dejé + accesos rápidos */}
+            {/* PAN-02: Accesos rápidos directos al estudio creativo */}
+            <div className="grid sm:grid-cols-3 gap-3">
+              {[
+                {
+                  titulo: "Nuevo karaoke",
+                  desc: "Separa voz e instrumental y diseña subtítulos en vivo.",
+                  destino: ultimo ? `/proyectos/${ultimo.id}/karaoke` : "/proyectos?nuevo=1",
+                  Icon: Mic,
+                },
+                {
+                  titulo: "Nuevo videoclip",
+                  desc: "Convierte tu canción en escenas, guion y montaje.",
+                  destino: ultimo ? `/proyectos/${ultimo.id}/videoclip` : "/proyectos?nuevo=1",
+                  Icon: Film,
+                },
+                {
+                  titulo: "Reemplazo facial",
+                  desc: "Analiza rostros y prueba vistas previas con consentimiento.",
+                  destino: ultimo
+                    ? `/proyectos/${ultimo.id}/reemplazo-facial`
+                    : "/proyectos?nuevo=1",
+                  Icon: UserCheck,
+                },
+              ].map(({ titulo, desc, destino, Icon }) => (
+                <Link
+                  key={titulo}
+                  to={destino}
+                  className="group rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 hover:border-brand-500 transition space-y-1.5"
+                >
+                  <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400">
+                    <Icon size={18} aria-hidden="true" />
+                    <h2 className="font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition">
+                      {titulo}
+                    </h2>
+                  </div>
+                  <p className="text-xs text-zinc-500 leading-relaxed">{desc}</p>
+                </Link>
+              ))}
+            </div>
+
+            {/* PAN-01: Continuar donde lo dejé */}
             {ultimo ? (
               <Panel className="border-brand-500/40 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">

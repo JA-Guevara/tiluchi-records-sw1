@@ -53,4 +53,27 @@ class ArchivosControlador extends ChangeNotifier {
     _activos = _activos.where((a) => a.id != activo.id).toList();
     notifyListeners();
   }
+
+  Future<Activo> importarEnlace({
+    required String url,
+    String modo = 'audio',
+    String? nombre,
+  }) async {
+    final nuevo = await api.importarEnlace(
+      proyectoId,
+      url: url,
+      modo: modo,
+      nombre: nombre,
+    );
+    _activos = [nuevo, ..._activos];
+    notifyListeners();
+    return nuevo;
+  }
+
+  Future<Activo> cargarMuestra() async {
+    final nuevo = await api.cargarMuestra(proyectoId);
+    _activos = [nuevo, ..._activos];
+    notifyListeners();
+    return nuevo;
+  }
 }

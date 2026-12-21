@@ -2,14 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../compartido/cache/cache_local.dart';
 import '../../../compartido/red/errores.dart';
 import '../datos/proyectos_api.dart';
 import '../dominio/proyecto.dart';
 
 class ProyectosControlador extends ChangeNotifier {
-  ProyectosControlador(this._api);
+  ProyectosControlador(this._api, {AlmacenCacheLocal? cache})
+    : _cache = cache ?? const CacheLocalArchivo();
+
+  static const _claveCache = 'proyectos_lista';
 
   final ProyectosApi _api;
+  final AlmacenCacheLocal _cache;
   ProyectosApi get api => _api;
   ResumenPanel? _resumen;
   ResumenPanel? get resumen => _resumen;
@@ -18,6 +23,8 @@ class ProyectosControlador extends ChangeNotifier {
   bool _cargando = false;
   bool _cargandoMas = false;
   bool _hayMas = false;
+  bool _desdeCache = false;
+  DateTime? _ultimaSincronizacion;
   int _pagina = 1;
   String _busqueda = '';
   String? _error;
@@ -26,6 +33,8 @@ class ProyectosControlador extends ChangeNotifier {
   bool get cargando => _cargando;
   bool get cargandoMas => _cargandoMas;
   bool get hayMas => _hayMas;
+  bool get desdeCache => _desdeCache;
+  DateTime? get ultimaSincronizacion => _ultimaSincronizacion;
   String? get error => _error;
   String get busqueda => _busqueda;
 
@@ -34,6 +43,27 @@ class ProyectosControlador extends ChangeNotifier {
     _cargando = true;
     _error = null;
     notifyListeners();
+
+    // MOV-03: mostrar caché inmediata mientras sincroniza con el servidor.
+    if (_busqueda.isEmpty && _proyectos.isEmpty) {
+      final entrada = await _cache.leer(_claveCache);
+      if (entrada != null && entrada.datos is List) {
+        final locales = [
+          for (final item
+              in (entrada.datos! as List).whereType<Map<String, dynamic>>())
+            Proyecto.desdeJson(item),
+        ];
+        if (locales.isNotEmpty) {
+          _proyectos
+            ..clear()
+            ..addAll(locales);
+          _desdeCache = true;
+          _ultimaSincronizacion = entrada.guardadoEn;
+          notifyListeners();
+        }
+      }
+    }
+
     unawaited(_cargarResumen());
     try {
       final pagina = await _api.listar(busqueda: _busqueda);
@@ -42,8 +72,18 @@ class ProyectosControlador extends ChangeNotifier {
         ..addAll(pagina.items);
       _pagina = 1;
       _hayMas = pagina.hayMas;
+      _desdeCache = false;
+      _ultimaSincronizacion = DateTime.now();
+      if (_busqueda.isEmpty) {
+        unawaited(
+          _cache.guardar(_claveCache, [
+            for (final p in pagina.items) p.aJson(),
+          ]),
+        );
+      }
     } on ErrorApi catch (e) {
       _error = e.mensaje;
+      if (_proyectos.isNotEmpty) _desdeCache = true;
     } finally {
       _cargando = false;
       notifyListeners();
