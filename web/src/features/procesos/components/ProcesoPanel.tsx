@@ -1,6 +1,13 @@
 import { ResultadosProceso } from "./ResultadosProceso";
 import { useState, type ReactNode } from "react";
-import { useProceso, useProcesos, useCancelar, useReintentar, useAprobar } from "../api/procesos";
+import {
+  useAprobar,
+  useCancelar,
+  useCola,
+  useProceso,
+  useProcesos,
+  useReintentar,
+} from "../api/procesos";
 import { activo, estadoTexto, tipoTexto } from "../model/estado";
 import {
   Panel,
@@ -26,6 +33,7 @@ export function ProcesoPanel({
   revision?: (proceso: Dto<"ProcesoDetalleSalida">) => ReactNode;
 }) {
   const q = useProcesos(proyectoId);
+  const cola = useCola();
   const [elegido, setElegido] = useState("");
   const [cancelarId, setCancelarId] = useState<string | null>(null);
   const toast = useToast();
@@ -90,6 +98,13 @@ export function ProcesoPanel({
                   ? " · Estimado " + d.tiempo_estimado_segundos + " s"
                   : ""}
               </p>
+              {d.estado === "PENDING" && cola.data && !cola.data.ia_disponible && (
+                <Aviso>
+                  Esperando conexión con tu IA local (GPU). En cuanto ejecutes{" "}
+                  <code className="font-mono text-xs">ia-local/conectar-gpu-aws.ps1</code> en tu PC,
+                  este proceso arrancará automáticamente sin perder su lugar en la cola.
+                </Aviso>
+              )}
               {d.etapas?.length > 0 && (
                 <ol className="space-y-2">
                   {d.etapas.map((e) => (
