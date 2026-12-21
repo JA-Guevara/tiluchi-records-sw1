@@ -85,18 +85,35 @@ def test_rf44_marca_real_y_rf56_composicion(binarios):
     buf = io.BytesIO()
     Image.new("RGB", (320, 240), "blue").save(buf, format="PNG")
     comp = CompositorVideoclipFfmpeg()
-    clip = comp.animar_imagen_estatica(
+    clip1 = comp.animar_imagen_estatica(
         imagen_bytes=buf.getvalue(),
-        duracion_segundos=1,
+        duracion_segundos=1.4,
         movimiento=EstiloMovimiento.ZOOM,
         ancho=320,
         alto=240,
+        escena_indice=0,
+        bpm=120.0,
+        es_estribillo=False,
+    )
+    clip2 = comp.adaptar_clip_animado(
+        clip_bytes=clip1,
+        duracion_segundos=1.6,
+        ancho=320,
+        alto=240,
+        escena_indice=1,
+        bpm=120.0,
+        es_estribillo=True,
     )
     final = comp.componer_videoclip(
-        clips_bytes=[clip], audio_bytes=construir_wav_prueba(1), ancho=320, alto=240
+        clips_bytes=[clip1, clip2],
+        audio_bytes=construir_wav_prueba(3),
+        ancho=320,
+        alto=240,
     )
     marcado = ProcesadorVideoFacialFfmpeg().aplicar_marca_agua_ia(final)
-    assert MedidorFfprobe().medir(marcado, "video/mp4") >= 0.9
+    assert MedidorFfprobe().medir(marcado, "video/mp4") >= 2.0
+    frame_bytes = ProcesadorVideoFacialFfmpeg().extraer_fotograma_video(marcado, frame_indice=10)
+    assert frame_bytes.startswith(b"\xff\xd8")
 
 
 def test_rf20_webm_sin_duracion_en_cabecera(binarios, tmp_path):

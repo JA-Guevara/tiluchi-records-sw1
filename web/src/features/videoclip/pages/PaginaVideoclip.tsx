@@ -51,7 +51,7 @@ export function PaginaVideoclip() {
   const [usarIdeas, setUsarIdeas] = useState(ideas.length > 0);
   const [estilo, setEstilo] = useState("cinematografico");
   const [formato, setFormato] = useState<"16:9" | "9:16" | "1:1">("16:9");
-  const [movimiento, setMovimiento] = useState<"zoom" | "paneo" | "svd">("zoom");
+  const [movimiento, setMovimiento] = useState<"zoom" | "paneo" | "svd">("svd");
   const [revisarGuion, setRevisarGuion] = useState(false);
   const [revisarImagenes, setRevisarImagenes] = useState(false);
   const [conservarEscenas, setConservarEscenas] = useState(false);

@@ -3,7 +3,7 @@ import { NavLink, Outlet } from "react-router";
 import { useSesion } from "@/features/cuentas";
 import { BotonGuia } from "@/features/ayuda";
 import { BurbujaAsistente } from "@/features/asistente";
-import { BandejaAvisos, desactivarPush } from "@/features/notificaciones";
+import { BandejaAvisos, BotonPushHeader, desactivarPush } from "@/features/notificaciones";
 import { Boton } from "@/shared/ui";
 import { PaletaComandos } from "../components/PaletaComandos";
 import {
@@ -91,10 +91,11 @@ export function LayoutApp() {
         <button className="md:hidden" aria-label="Abrir menú" onClick={() => setMovil(!movil)}>
           <Menu />
         </button>
-        <div className="flex gap-3 items-center">
+        <div className="flex gap-2 sm:gap-3 items-center">
           <PaletaComandos />
           <BotonGuia />
           <BandejaAvisos />
+          <BotonPushHeader />
           <Boton
             variante="secundario"
             aria-label="Cambiar tema"

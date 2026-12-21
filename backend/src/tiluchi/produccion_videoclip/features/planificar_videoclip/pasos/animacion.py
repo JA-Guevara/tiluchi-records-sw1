@@ -41,6 +41,9 @@ class PasoAnimarEscenas:
         contexto.verificar_cancelado()
         formato = FormatoVideo(str(contexto.entrada.get("formato", "16:9")))
         ancho, alto = formato.dimensiones
+        analisis = contexto.estado_intermedio.get("analisis_audio") or {}
+        bpm = float(analisis.get("bpm") or 120.0)
+        secciones = list(analisis.get("secciones") or [])
         escenas = [
             EscenaGuion.desde_dict(e, idx)
             for idx, e in enumerate(contexto.estado_intermedio.get("escenas") or [])
@@ -54,6 +57,11 @@ class PasoAnimarEscenas:
                     f"La escena {idx + 1} no tiene imagen asignada.", code="SCENE_IMAGE_MISSING"
                 )
             img_dto, img_bytes = activos_api.leer_bytes_activo(img_id)
+            es_estribillo = (
+                bool(secciones[idx].get("es_estribillo"))
+                if idx < len(secciones) and isinstance(secciones[idx], dict)
+                else False
+            )
             pct = int(((idx + 0.1) / total) * 95)
             contexto.reportar_progreso(
                 pct,
@@ -62,16 +70,26 @@ class PasoAnimarEscenas:
             clip_bytes: bytes | None = None
             if escena.movimiento == EstiloMovimiento.SVD and self._svd_habilitado:
                 try:
-                    clip_bytes = self._animador_svd.animar_con_svd(
+                    clip_ia = self._animador_svd.animar_con_svd(
                         nombre_imagen=img_dto.nombre_archivo,
                         imagen_bytes=img_bytes,
                         ancho=ancho,
                         alto=alto,
                         semilla=escena.semilla,
+                        prompt=escena.prompt_visual,
+                    )
+                    clip_bytes = self._compositor.adaptar_clip_animado(
+                        clip_bytes=clip_ia,
+                        duracion_segundos=escena.duracion,
+                        ancho=ancho,
+                        alto=alto,
+                        escena_indice=idx,
+                        bpm=bpm,
+                        es_estribillo=es_estribillo,
                     )
                 except ServiceUnavailableError:
                     contexto.reportar_progreso(
-                        pct, f"SVD no está instalado; la escena {idx + 1} usará zoom."
+                        pct, f"Animación IA no disponible; escena {idx + 1} usará movimiento dinámico."
                     )
             if clip_bytes is None:
                 movimiento = (
@@ -85,6 +103,9 @@ class PasoAnimarEscenas:
                     movimiento=movimiento,
                     ancho=ancho,
                     alto=alto,
+                    escena_indice=idx,
+                    bpm=bpm,
+                    es_estribillo=es_estribillo,
                 )
             clip_dto = activos_api.crear_activo_generado(
                 proyecto_id=contexto.proyecto_id,

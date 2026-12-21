@@ -8,7 +8,11 @@ from typing import Any
 
 from tiluchi.activos_multimedia import api as activos_api
 from tiluchi.orquestacion_procesos import api as procesos_api
-from tiluchi.reemplazo_facial.domain.entidades import MODELOS_REEMPLAZO, ParReemplazo
+from tiluchi.reemplazo_facial.domain.entidades import (
+    MODELOS_REEMPLAZO,
+    MODOS_SELECTOR_VALIDOS,
+    ParReemplazo,
+)
 from tiluchi.reemplazo_facial.domain.puertos import (
     ProcesadorVideoFacialPort,
     ReemplazadorRostrosPort,
@@ -50,6 +54,8 @@ class PasoReemplazarRostros:
         pares = list(contexto.entrada["pares"])
         calidad = str(contexto.entrada.get("calidad", "alta"))
         modelo = MODELOS_REEMPLAZO.get(calidad, "hyperswap_1a_256")
+        modo_selector = str(contexto.entrada.get("modo_selector", "reference"))
+        distancia_rostro = float(contexto.entrada.get("distancia_rostro", 0.6))
 
         video_dto, video_actual = activos_api.leer_bytes_activo(video_id)
         nombre_video = video_dto.nombre_archivo
@@ -74,6 +80,8 @@ class PasoReemplazarRostros:
                     frame_referencia=int(par.get("frame_referencia", 0)),
                     posicion_rostro=int(par.get("posicion_rostro", 0)),
                     modelo=modelo,
+                    modo_selector=modo_selector,
+                    distancia_rostro=distancia_rostro,
                 )
             except ValidationError as exc:
                 if exc.code == "CONTENT_POLICY_VIOLATION":
@@ -269,6 +277,10 @@ class FlujoReemplazoFacial:
         calidad = str(entrada.get("calidad", "alta"))
         if calidad not in MODELOS_REEMPLAZO:
             raise ValidationError("calidad debe ser 'alta' o 'rapida'.")
+        modo_selector = str(entrada.get("modo_selector", "reference"))
+        if modo_selector not in MODOS_SELECTOR_VALIDOS:
+            raise ValidationError("modo_selector debe ser 'reference', 'one' o 'many'.")
+        distancia_rostro = max(0.1, min(1.5, float(entrada.get("distancia_rostro", 0.6))))
 
         return (
             {
@@ -276,6 +288,8 @@ class FlujoReemplazoFacial:
                 "consentimiento_id": consentimiento.id,
                 "pares": [p.a_dict() for p in pares],
                 "calidad": calidad,
+                "modo_selector": modo_selector,
+                "distancia_rostro": distancia_rostro,
             },
             refs,
         )

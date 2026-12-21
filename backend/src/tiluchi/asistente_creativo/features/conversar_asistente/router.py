@@ -65,7 +65,7 @@ async def enviar_mensaje_asistente(
             ],
         )
 
-    conv, iterador, proveedor, gpu_ocupada, validado = servicio.preparar_stream(
+    conv, iterador, proveedor, gpu_ocupada, validado, estado_stream = servicio.preparar_stream(  # type: ignore[misc]
         usuario_id=usuario.id,
         mensaje=datos.mensaje,
         proyecto_id=datos.proyecto_id,
@@ -92,8 +92,9 @@ async def enviar_mensaje_asistente(
         cola_visible = filtro.finalizar()
         if cola_visible:
             yield formatear_evento_sse("token", {"texto": cola_visible})
+        proveedor_final = str(estado_stream.get("proveedor") or proveedor)
         msg, acciones = servicio.registrar_respuesta_stream(
-            conv, "".join(acumulado), proveedor, validado=validado
+            conv, "".join(acumulado), proveedor_final, validado=validado
         )
         acciones_json = [
             {
@@ -111,7 +112,7 @@ async def enviar_mensaje_asistente(
             {
                 "conversacion_id": conv.id,
                 "mensaje_id": msg.id,
-                "proveedor": proveedor,
+                "proveedor": proveedor_final,
                 "acciones": acciones_json,
             },
         )

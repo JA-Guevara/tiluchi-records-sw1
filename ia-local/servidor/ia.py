@@ -61,8 +61,14 @@ def svd():
     return StableVideoDiffusion(config.SVD_MODELO, str(config.CARPETA_SVD))
 
 
+def animacion_sd():
+    from servidor.modelos.animacion_sd import AnimadorDifusionLocal
+
+    return AnimadorDifusionLocal(config.SD_MODELO, str(config.CARPETA_STABLE_DIFFUSION))
+
+
 FABRICAS = {
     "roformer": roformer, "demucs": demucs, "whisper": whisper,
     "facefusion_detector": facefusion_detector, "facefusion_reemplazo": facefusion_reemplazo,
-    "stable_diffusion": stable_diffusion, "svd": svd,
+    "stable_diffusion": stable_diffusion, "svd": svd, "animacion_sd": animacion_sd,
 }

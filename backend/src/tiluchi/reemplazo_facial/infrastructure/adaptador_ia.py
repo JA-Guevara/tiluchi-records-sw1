@@ -74,6 +74,8 @@ class ReemplazadorRostrosServidorModelos:
         frame_referencia: int = 0,
         posicion_rostro: int = 0,
         modelo: str = "hyperswap_1a_256",
+        modo_selector: str = "reference",
+        distancia_rostro: float = 0.6,
     ) -> tuple[bytes, str]:
         try:
             resp = self._cliente.reemplazar_rostro(
@@ -84,6 +86,8 @@ class ReemplazadorRostrosServidorModelos:
                 frame_referencia=frame_referencia,
                 posicion_rostro=posicion_rostro,
                 modelo=modelo,
+                modo_selector=modo_selector,
+                distancia_rostro=distancia_rostro,
             )
         except (ValidationError, ExternalGatewayError) as exc:
             if exc.code == "AI_CONTENT_REJECTED":

@@ -98,15 +98,26 @@ class AnalizadorAudioLocal:
             metodo = "estimacion_numpy"
             bpm, rms = self._ritmo_estimado(y, sr)
         energia = float(np.sqrt(np.mean(y**2)))
-        n = max(1, min(10, round(duracion / 6)))
+        n = max(1, min(16, round(duracion / 7)))
+        bloques = np.array_split(rms, n)
+        energias_sec = [float(np.mean(bloque)) if len(bloque) else energia for bloque in bloques]
+        umbral_estribillo = (
+            float(np.percentile(energias_sec, 65)) * 0.99 if len(energias_sec) >= 3 else energia * 1.15
+        )
+        tiene_contraste = max(energias_sec, default=0.0) > min(energias_sec, default=0.0) * 1.05
         secciones = [
             SeccionAudio(
                 etiqueta=f"Seccion {i + 1}",
                 inicio=i * duracion / n,
                 fin=(i + 1) * duracion / n,
-                energia=float(np.mean(bloque)) if len(bloque) else energia,
+                energia=e_sec,
+                es_estribillo=(
+                    tiene_contraste
+                    and 0 < i < n - 1
+                    and e_sec >= max(energia * 1.04, umbral_estribillo)
+                ),
             )
-            for i, bloque in enumerate(np.array_split(rms, n))
+            for i, e_sec in enumerate(energias_sec)
         ]
         return AnalisisAudio(
             duracion_segundos=duracion,

@@ -54,10 +54,17 @@ class DetectorFalso:
 
 
 class ReemplazoFalso:
+    ultima = {}
+
     def __init__(self, modelo="hyperswap_1a_256"):
         self.model = modelo
 
-    def swap(self, foto, video, salida, reference_frame_number=0, reference_face_position=0):
+    def swap(self, foto, video, salida, reference_frame_number=0, reference_face_position=0, **kwargs):
+        ReemplazoFalso.ultima = {
+            "reference_frame_number": reference_frame_number,
+            "reference_face_position": reference_face_position,
+            **kwargs,
+        }
         shutil.copyfile(video, salida)
         return salida
 
@@ -86,6 +93,7 @@ def falsas(roformer_falla=False):
         "facefusion_reemplazo": ReemplazoFalso,
         "stable_diffusion": SDFalso,
         "svd": SVDFalso,
+        "animacion_sd": SVDFalso,
     }
 
 
@@ -95,10 +103,12 @@ class Pruebas(unittest.TestCase):
         (self.tmp / "facefusion").mkdir()
         (self.tmp / "facefusion" / "facefusion.py").write_text("# falso")
         (self.tmp / "svd").mkdir()
+        (self.tmp / "sd").mkdir()
         parches = [
             mock.patch.object(config, "CARPETA_RESULTADOS", self.tmp / ".resultados"),
             mock.patch.object(config, "CARPETA_FACEFUSION", self.tmp / "facefusion"),
             mock.patch.object(config, "CARPETA_SVD", self.tmp / "svd"),
+            mock.patch.object(config, "CARPETA_STABLE_DIFFUSION", self.tmp / "sd"),
             mock.patch.object(config, "RAIZ", self.tmp),
             mock.patch.dict(ia.FABRICAS, falsas()),
             mock.patch.object(medios, "extract_audio_to_wav", lambda entrada, carpeta, name="decoded-audio.wav": entrada),
@@ -205,6 +215,37 @@ class Pruebas(unittest.TestCase):
         self.assertEqual((r.json()["cuadros"], r.json()["motion_bucket_id"]), (8, 90))
         self.assertEqual(self.bajar(r.json()["archivo"]), b"mp4")
 
+    def test_animar_usa_sd_img2img_si_no_hay_svd(self):
+        (self.tmp / "sd" / "unet.safetensors").write_bytes(b"pesos")
+        r = self.cliente.post(
+            "/video/animar",
+            files={"imagen": ("i.png", b"i")},
+            data={"cuadros": "20", "fps": "12", "prompt": "neon stage"},
+        )
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.bajar(r.json()["archivo"]), b"mp4")
+
+    def test_reemplazar_reenvia_modo_selector_y_distancia(self):
+        r = self.cliente.post(
+            "/rostros/reemplazar",
+            files={"video": ("v.mp4", b"video"), "foto": ("c.png", b"foto")},
+            data={"modo_selector": "one", "distancia_rostro": "0.75"},
+        )
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(ReemplazoFalso.ultima["selector_mode"], "one")
+        self.assertEqual(ReemplazoFalso.ultima["reference_face_distance"], 0.75)
+
+    def test_interpolar_cuadros_genera_transicion_suave(self):
+        from PIL import Image
+        from servidor.modelos.animacion_sd import interpolar_cuadros
+
+        a = Image.new("RGB", (16, 16), (0, 0, 0))
+        b = Image.new("RGB", (16, 16), (200, 100, 50))
+        frames = interpolar_cuadros(a, b, 4)
+        self.assertEqual(len(frames), 4)
+        self.assertEqual(frames[0].getpixel((0, 0)), (0, 0, 0))
+        self.assertGreater(frames[-1].getpixel((0, 0))[0], 120)
+
     # --- GPU, errores y archivos
     def test_libera_ollama_antes_de_usar_la_gpu(self):
         self.cliente.post("/imagenes/generar", json={"prompt": "x"})
@@ -250,6 +291,12 @@ class Pruebas(unittest.TestCase):
             r = self.cliente.post("/rostros/reemplazar", files={"video": ("v.mp4", b"v"), "foto": ("c.png", b"f")})
         self.assertEqual(r.status_code, 504)
         self.assertIn("límite", r.json()["detail"])
+
+    def test_reemplazar_sobre_imagen_devuelve_imagen(self):
+        # Vista previa: el destino es un fotograma; FaceFusion exige salida del mismo tipo.
+        r = self.cliente.post("/rostros/reemplazar", files={"video": ("frame_0.jpg", b"imagen"), "foto": ("c.png", b"foto")})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["archivo"].endswith("/resultado.jpg"))
 
     def test_reemplazar_sin_extension_usa_mp4(self):
         r = self.cliente.post("/rostros/reemplazar", files={"video": ("sin_extension", b"video"), "foto": ("c.png", b"foto")})

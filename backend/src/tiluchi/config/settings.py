@@ -57,7 +57,7 @@ class Settings(BaseSettings):
         default="http://127.0.0.1:11434",
         validation_alias=AliasChoices("OLLAMA_BASE_URL", "OLLAMA_URL"),
     )
-    OLLAMA_MODELO: str = "qwen3:4b"
+    OLLAMA_MODELO: str = "qwen3.5:2b"
     OLLAMA_THINK: bool = False
     OLLAMA_NUM_CTX: int = Field(default=4096, ge=512, le=32768)
     OLLAMA_KEEP_ALIVE: str = "2m"
@@ -73,7 +73,7 @@ class Settings(BaseSettings):
     SERVIDOR_MODELOS_URL: str = "http://127.0.0.1:8100"
     SERVIDOR_MODELOS_TIMEOUT: float = Field(default=1800.0, ge=30.0, le=7200.0)
     IA_SEPARACION_RESPALDO: bool = True
-    IA_SVD_HABILITADO: bool = False
+    IA_SVD_HABILITADO: bool = True
 
     # Notificaciones push (cada canal se apaga solo si falta su configuración)
     PUSH_HABILITADO: bool = True

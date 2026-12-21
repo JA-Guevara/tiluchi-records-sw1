@@ -131,6 +131,8 @@ class ClienteServidorModelos:
         frame_referencia: int = 0,
         posicion_rostro: int = 0,
         modelo: str = "hyperswap_1a_256",
+        modo_selector: str = "reference",
+        distancia_rostro: float = 0.6,
     ) -> dict[str, Any]:
         return self._request_json(
             "POST",
@@ -144,6 +146,8 @@ class ClienteServidorModelos:
                 "frame_referencia": str(frame_referencia),
                 "posicion_rostro": str(posicion_rostro),
                 "modelo": modelo,
+                "modo_selector": modo_selector,
+                "distancia_rostro": f"{distancia_rostro:.2f}",
             },
         )
 
@@ -178,13 +182,15 @@ class ClienteServidorModelos:
         nombre_imagen: str,
         contenido_imagen: bytes,
         *,
-        cuadros: int = 14,
+        cuadros: int = 24,
         motion_bucket_id: int = 127,
-        fps: int = 7,
-        pasos: int = 15,
+        fps: int = 12,
+        pasos: int = 12,
         ancho: int = 768,
         alto: int = 432,
         semilla: int | None = None,
+        prompt: str | None = None,
+        intensidad: float | None = None,
     ) -> dict[str, Any]:
         datos: dict[str, str] = {
             "cuadros": str(cuadros),
@@ -196,6 +202,10 @@ class ClienteServidorModelos:
         }
         if semilla is not None:
             datos["semilla"] = str(semilla)
+        if prompt and prompt.strip():
+            datos["prompt"] = prompt.strip()
+        if intensidad is not None:
+            datos["intensidad"] = f"{intensidad:.2f}"
         return self._request_json(
             "POST",
             "/video/animar",

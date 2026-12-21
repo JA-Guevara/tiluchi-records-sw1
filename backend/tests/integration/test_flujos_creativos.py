@@ -200,6 +200,7 @@ def test_reemplazo_facial_consentimiento_vista_previa_multirostro_marca_ia_y_rev
     det_vp = c.get(f"/api/v1/procesos/{vp.json()['proceso_id']}", headers=headers).json()
     assert det_vp["estado"] == "COMPLETED"
     assert det_vp["resultado"]["vista_previa_activo_id"]
+    assert det_vp["resultado"]["fotograma_original_activo_id"]
 
     # RF-39 + RF-41 + RF-42 + RF-44: Reemplazo multi-rostro con marca de agua IA
     swap = c.post(

@@ -124,3 +124,11 @@ def test_transporte_no_configurado_no_rompe_salud_ni_respaldo(monkeypatch):
     with pytest.raises(ServiceUnavailableError) as error:
         modelos.salud()
     assert error.value.code == "AI_UNREACHABLE"
+
+
+def test_limpiar_pensamiento_llm_quita_bloques_think():
+    from tiluchi.shared.infrastructure.ia_local.cliente_ollama import limpiar_pensamiento_llm
+
+    assert limpiar_pensamiento_llm("Okay let me think...</think>\n\n¡Hola!") == "¡Hola!"
+    assert limpiar_pensamiento_llm("<think>razonamiento</think>Respuesta limpia") == "Respuesta limpia"
+    assert limpiar_pensamiento_llm("Texto normal") == "Texto normal"

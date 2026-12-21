@@ -171,6 +171,14 @@ export function BurbujaAsistente() {
         (acciones) => {
           setMensajes((prev) => prev.map((m) => (m.id === idAsist ? { ...m, acciones } : m)));
         },
+        (id, prov) => {
+          setConvId(id);
+          provLocal = prov;
+          setUltimoProveedor(prov);
+          setMensajes((prev) =>
+            prev.map((m) => (m.id === idAsist ? { ...m, proveedor: prov } : m)),
+          );
+        },
       );
       if (provLocal) setUltimoProveedor(provLocal);
     } catch (e) {

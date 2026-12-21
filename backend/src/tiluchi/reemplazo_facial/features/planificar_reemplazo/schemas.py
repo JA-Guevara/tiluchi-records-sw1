@@ -19,6 +19,8 @@ class PlanificarReemplazoEntrada(BaseModel):
     posicion_rostro: int = Field(default=0, ge=0)
     pares: list[ParReemplazoEntrada] = Field(default_factory=list)
     calidad: Literal["alta", "rapida"] = "alta"
+    modo_selector: Literal["reference", "one", "many"] = "reference"
+    distancia_rostro: float = Field(default=0.6, ge=0.1, le=1.5)
 
 
 class ProcesoReemplazoSalida(BaseModel):

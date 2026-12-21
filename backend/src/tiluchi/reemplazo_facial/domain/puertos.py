@@ -48,6 +48,8 @@ class ReemplazadorRostrosPort(Protocol):
         frame_referencia: int = 0,
         posicion_rostro: int = 0,
         modelo: str = "hyperswap_1a_256",
+        modo_selector: str = "reference",
+        distancia_rostro: float = 0.6,
     ) -> tuple[bytes, str]: ...
 
 

@@ -43,7 +43,7 @@ class StableDiffusion:
         import torch
 
         if self._pipeline is None:
-            from diffusers import StableDiffusionPipeline
+            from diffusers import DPMSolverMultistepScheduler, StableDiffusionPipeline
             from servidor.modelos.cache_local import resolver_snapshot
 
             ruta = resolver_snapshot(self.modelo, self.carpeta, ("model_index.json",))
@@ -51,6 +51,9 @@ class StableDiffusion:
             os.makedirs(self.carpeta, exist_ok=True)
             pipeline = StableDiffusionPipeline.from_pretrained(
                 ruta, local_files_only=True, cache_dir=self.carpeta, torch_dtype=torch.float16 if cuda else torch.float32, use_safetensors=True,
+            )
+            pipeline.scheduler = DPMSolverMultistepScheduler.from_config(
+                pipeline.scheduler.config, use_karras_sigmas=True
             )
             pipeline.set_progress_bar_config(disable=True)
             pipeline.enable_attention_slicing()

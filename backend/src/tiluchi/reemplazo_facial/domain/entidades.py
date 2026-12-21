@@ -9,6 +9,8 @@ from typing import Literal
 from tiluchi.shared.domain.errores import ValidationError
 
 CalidadReemplazo = Literal["alta", "rapida"]
+ModoSelectorRostro = Literal["reference", "one", "many"]
+MODOS_SELECTOR_VALIDOS: tuple[str, ...] = ("reference", "one", "many")
 
 MODELOS_REEMPLAZO: dict[str, str] = {
     "alta": "hyperswap_1a_256",

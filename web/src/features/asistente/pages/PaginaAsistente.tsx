@@ -66,6 +66,11 @@ export function PaginaAsistente() {
           nueva = id;
           setProveedor(prov);
         },
+        undefined,
+        (id, prov) => {
+          nueva = id;
+          setProveedor(prov);
+        },
       );
       setConv(nueva);
       await cache.invalidateQueries({ queryKey: ["conversacion", nueva] });

@@ -15,14 +15,14 @@ export const useAvisos = () =>
       exigir(
         cliente.GET("/api/v1/notificaciones", { params: { query: { solo_no_leidas: true } } }),
       ),
-    refetchInterval: 30_000,
+    refetchInterval: 8_000,
   });
 
 export const useCantidadNoLeidos = () =>
   useQuery({
     queryKey: clavesNotificaciones.cantidad(),
     queryFn: () => exigir(cliente.GET("/api/v1/notificaciones/no-leidas/cantidad")),
-    refetchInterval: 30_000,
+    refetchInterval: 8_000,
   });
 
 export const useLeerAviso = () =>

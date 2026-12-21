@@ -2143,6 +2143,17 @@ export interface components {
              * @enum {string}
              */
             calidad: "alta" | "rapida";
+            /**
+             * Modo Selector
+             * @default reference
+             * @enum {string}
+             */
+            modo_selector: "reference" | "one" | "many";
+            /**
+             * Distancia Rostro
+             * @default 0.6
+             */
+            distancia_rostro: number;
         };
         /** PlanificarSeparacionEntrada */
         PlanificarSeparacionEntrada: {
@@ -2869,6 +2880,17 @@ export interface components {
              * @enum {string}
              */
             calidad: "alta" | "rapida";
+            /**
+             * Modo Selector
+             * @default reference
+             * @enum {string}
+             */
+            modo_selector: "reference" | "one" | "many";
+            /**
+             * Distancia Rostro
+             * @default 0.6
+             */
+            distancia_rostro: number;
         };
     };
     responses: never;

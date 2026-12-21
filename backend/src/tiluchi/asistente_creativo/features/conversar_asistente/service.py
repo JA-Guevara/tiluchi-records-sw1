@@ -293,6 +293,8 @@ class ServicioConversarAsistente:
         conversacion_id: str | None = None,
         contexto: ContextoPantalla | None = None,
     ) -> tuple[ConversacionAsistente, AsyncIterator[str], str, bool, ContextoValidado]:
+        from tiluchi.shared.domain.errores import DomainError
+
         conv, mensajes_llm, gpu_ocupada, validado = self._preparar_contexto(
             usuario_id=usuario_id,
             mensaje_texto=mensaje,
@@ -300,10 +302,32 @@ class ServicioConversarAsistente:
             conversacion_id=conversacion_id,
             contexto=contexto,
         )
-        iterador, proveedor = self._llm.responder_stream(
+        iterador_bruto, proveedor = self._llm.responder_stream(
             mensajes_llm, permitir_ollama=not gpu_ocupada
         )
-        return conv, iterador, proveedor, gpu_ocupada, validado
+        estado_stream = {"proveedor": proveedor, "gpu_ocupada": gpu_ocupada}
+
+        async def flujo_seguro() -> AsyncIterator[str]:
+            emitido = False
+            try:
+                async for fragmento in iterador_bruto:
+                    if fragmento:
+                        emitido = True
+                        yield fragmento
+            except DomainError:
+                if not emitido:
+                    texto_fb, prov_fb = self._llm.responder(mensajes_llm, permitir_ollama=False)
+                    estado_stream["proveedor"] = prov_fb
+                    if texto_fb:
+                        emitido = True
+                        yield texto_fb
+            if not emitido:
+                texto_fb, prov_fb = self._llm.responder(mensajes_llm, permitir_ollama=False)
+                estado_stream["proveedor"] = prov_fb
+                if texto_fb:
+                    yield texto_fb
+
+        return conv, flujo_seguro(), proveedor, gpu_ocupada, validado, estado_stream  # type: ignore[return-value]
 
     def registrar_respuesta_stream(
         self,

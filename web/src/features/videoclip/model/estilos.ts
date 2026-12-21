@@ -62,15 +62,19 @@ export const FORMATOS_VIDEOCLIP = [
 ] as const;
 
 export const MOVIMIENTOS_VIDEOCLIP = [
-  { id: "zoom" as const, titulo: "Zoom suave", descripcion: "Acercamiento progresivo elegante." },
+  {
+    id: "zoom" as const,
+    titulo: "Cámara dinámica (Zoom)",
+    descripcion: "Acercamiento y pulso rítmico al compás del BPM con transiciones suaves.",
+  },
   {
     id: "paneo" as const,
-    titulo: "Paneo lateral",
-    descripcion: "Desplazamiento horizontal cinematográfico.",
+    titulo: "Paneo cinematográfico",
+    descripcion: "Recorridos alternados y pulso rítmico con cortes encadenados.",
   },
   {
     id: "svd" as const,
-    titulo: "Animación con IA",
-    descripcion: "Movimiento generado (usa respaldo automático si no está activo).",
+    titulo: "Animación con IA (dinámica)",
+    descripcion: "Evolución real de fotogramas por GPU + pulso rítmico (respaldo automático).",
   },
 ] as const;

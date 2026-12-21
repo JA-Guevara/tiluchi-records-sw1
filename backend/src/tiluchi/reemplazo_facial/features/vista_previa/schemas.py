@@ -11,6 +11,8 @@ class VistaPreviaFacialEntrada(BaseModel):
     frame_referencia: int = Field(default=0, ge=0)
     posicion_rostro: int = Field(default=0, ge=0)
     calidad: Literal["alta", "rapida"] = "rapida"
+    modo_selector: Literal["reference", "one", "many"] = "reference"
+    distancia_rostro: float = Field(default=0.6, ge=0.1, le=1.5)
 
 
 class ProcesoVistaPreviaSalida(BaseModel):

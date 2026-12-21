@@ -26,10 +26,10 @@ const ContextoToast = createContext<ValorToast>({
 
 const ESTILOS: Record<TonoToast, string> = {
   exito:
-    "border-brand-300 bg-brand-50 text-brand-950 dark:border-brand-800 dark:bg-zinc-900 dark:text-brand-200",
+    "border-brand-300 border-l-4 border-l-brand-500 bg-brand-50 text-brand-950 dark:border-brand-800 dark:border-l-brand-400 dark:bg-zinc-900 dark:text-brand-200",
   error:
-    "border-red-300 bg-red-50 text-red-950 dark:border-red-800 dark:bg-zinc-900 dark:text-red-200",
-  info: "border-zinc-300 bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100",
+    "border-red-300 border-l-4 border-l-red-500 bg-red-50 text-red-950 dark:border-red-800 dark:border-l-red-500 dark:bg-zinc-900 dark:text-red-200",
+  info: "border-zinc-300 border-l-4 border-l-brand-500 bg-white text-zinc-900 dark:border-zinc-700 dark:border-l-brand-400 dark:bg-zinc-900 dark:text-zinc-100",
 };
 
 /** UI-02 y NOT-05: toasts globales anclados arriba a la derecha (no tapan la burbuja). */

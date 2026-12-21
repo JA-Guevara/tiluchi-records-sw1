@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -10,12 +11,22 @@ import httpx
 
 from tiluchi.shared.domain.errores import ExternalGatewayError, ServiceUnavailableError
 
+_BLOQUE_THINK_RE = re.compile(r"<think>[\s\S]*?</think>", re.IGNORECASE)
+
+
+def limpiar_pensamiento_llm(texto: str) -> str:
+    """Elimina trazas de razonamiento (<think>...</think> o ... </think>) emitidas por modelos Qwen3."""
+    limpio = _BLOQUE_THINK_RE.sub("", texto)
+    if "</think>" in limpio:
+        limpio = limpio.rsplit("</think>", 1)[-1]
+    return limpio.strip()
+
 
 class ClienteOllama:
     def __init__(
         self,
         base_url: str,
-        modelo_defecto: str = "qwen3:4b",
+        modelo_defecto: str = "qwen3.5:2b",
         timeout: float = 90.0,
         *,
         think: bool = False,
@@ -69,7 +80,8 @@ class ClienteOllama:
                 resp = cliente.post(f"{self._base_url}/api/chat", json=cuerpo)
                 resp.raise_for_status()
                 datos = resp.json()
-                return str(datos.get("message", {}).get("content", "")).strip()
+                crudo = str(datos.get("message", {}).get("content", "")).strip()
+                return limpiar_pensamiento_llm(crudo) or crudo
         except httpx.TimeoutException as exc:
             raise ExternalGatewayError("Ollama tardó demasiado en responder.", code="LLM_TIMEOUT") from exc
         except (httpx.HTTPError, ImportError, ValueError) as exc:
@@ -82,6 +94,8 @@ class ClienteOllama:
         modelo: str | None = None,
     ) -> AsyncIterator[str]:
         cuerpo = self._cuerpo(mensajes, modelo, stream=True)
+        en_think = False
+        pendiente = ""
         try:
             async with httpx.AsyncClient(timeout=self._timeout) as cliente:
                 async with cliente.stream("POST", f"{self._base_url}/api/chat", json=cuerpo) as resp:
@@ -91,7 +105,37 @@ class ClienteOllama:
                             continue
                         bloque = json.loads(linea)
                         texto = bloque.get("message", {}).get("content", "")
-                        if texto:
-                            yield texto
+                        if not texto:
+                            continue
+                        pendiente += texto
+                        while pendiente:
+                            if en_think:
+                                fin = pendiente.find("</think>")
+                                if fin == -1:
+                                    pendiente = pendiente[-16:]
+                                    break
+                                pendiente = pendiente[fin + len("</think>") :].lstrip()
+                                en_think = False
+                            else:
+                                ini = pendiente.find("<think>")
+                                if ini != -1:
+                                    antes = pendiente[:ini]
+                                    if antes:
+                                        yield antes
+                                    pendiente = pendiente[ini + len("<think>") :]
+                                    en_think = True
+                                elif "<" in pendiente[-8:]:
+                                    corte = pendiente.rfind("<")
+                                    if corte > 0:
+                                        yield pendiente[:corte]
+                                        pendiente = pendiente[corte:]
+                                    break
+                                else:
+                                    yield pendiente
+                                    pendiente = ""
+                    if pendiente and not en_think:
+                        yield pendiente
+        except httpx.TimeoutException as exc:
+            raise ExternalGatewayError("Ollama tardó demasiado en streaming.", code="LLM_TIMEOUT") from exc
         except (httpx.HTTPError, ImportError, ValueError) as exc:
             raise ServiceUnavailableError("Ollama no está disponible para streaming.", code="LLM_UNAVAILABLE") from exc

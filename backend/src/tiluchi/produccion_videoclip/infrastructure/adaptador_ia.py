@@ -54,9 +54,10 @@ class AnimadorEscenaServidorModelos:
         imagen_bytes: bytes,
         ancho: int,
         alto: int,
-        cuadros: int = 14,
-        fps: int = 7,
+        cuadros: int = 24,
+        fps: int = 12,
         semilla: int | None = None,
+        prompt: str | None = None,
     ) -> bytes:
         resp = self._cliente.animar_video(
             nombre_imagen,
@@ -66,6 +67,7 @@ class AnimadorEscenaServidorModelos:
             ancho=ancho,
             alto=alto,
             semilla=semilla,
+            prompt=prompt,
         )
         ruta = str(resp.get("archivo") or "")
         try:

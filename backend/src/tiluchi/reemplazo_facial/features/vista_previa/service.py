@@ -7,7 +7,10 @@ from typing import Any
 
 from tiluchi.activos_multimedia import api as activos_api
 from tiluchi.orquestacion_procesos import api as procesos_api
-from tiluchi.reemplazo_facial.domain.entidades import MODELOS_REEMPLAZO
+from tiluchi.reemplazo_facial.domain.entidades import (
+    MODELOS_REEMPLAZO,
+    MODOS_SELECTOR_VALIDOS,
+)
 from tiluchi.reemplazo_facial.domain.puertos import (
     ProcesadorVideoFacialPort,
     ReemplazadorRostrosPort,
@@ -41,6 +44,8 @@ class PasoGenerarVistaPreviaFacial:
         posicion = int(contexto.entrada.get("posicion_rostro", 0))
         calidad = str(contexto.entrada.get("calidad", "rapida"))
         modelo = MODELOS_REEMPLAZO.get(calidad, "inswapper_128_fp16")
+        modo_selector = str(contexto.entrada.get("modo_selector", "reference"))
+        distancia_rostro = float(contexto.entrada.get("distancia_rostro", 0.6))
         consentimiento_id = str(contexto.entrada["consentimiento_id"])
 
         video_dto, video_bytes = activos_api.leer_bytes_activo(video_id)
@@ -49,6 +54,20 @@ class PasoGenerarVistaPreviaFacial:
         contexto.reportar_progreso(25, "Extrayendo fotograma objetivo para vista previa...")
         fotograma_bytes = self._procesador.extraer_fotograma_video(
             video_bytes, frame_indice=frame
+        )
+        activo_original = activos_api.crear_activo_generado(
+            proyecto_id=contexto.proyecto_id,
+            usuario_id=contexto.usuario_id,
+            tipo=MediaAssetKind.FACE_SWAP_PREVIEW_IMAGE,
+            nombre_archivo=f"original_f{frame}.jpg",
+            tipo_mime="image/jpeg",
+            contenido=fotograma_bytes,
+            metadatos={
+                "video_activo_id": video_id,
+                "frame_referencia": frame,
+                "es_fotograma_original": True,
+                "generado_con_ia": False,
+            },
         )
 
         contexto.reportar_progreso(60, "Aplicando reemplazo de rostro en el fotograma...")
@@ -60,6 +79,8 @@ class PasoGenerarVistaPreviaFacial:
             frame_referencia=0,
             posicion_rostro=posicion,
             modelo=modelo,
+            modo_selector=modo_selector,
+            distancia_rostro=distancia_rostro,
         )
 
         activo_preview = activos_api.crear_activo_generado(
@@ -72,16 +93,18 @@ class PasoGenerarVistaPreviaFacial:
             metadatos={
                 "video_activo_id": video_id,
                 "foto_activo_id": foto_id,
+                "fotograma_original_activo_id": activo_original.id,
                 "frame_referencia": frame,
                 "modelo": modelo_usado,
                 "generado_con_ia": True,
             },
         )
         self._consentimientos.agregar_activos_asociados(
-            consentimiento_id, [foto_id, activo_preview.id]
+            consentimiento_id, [foto_id, activo_original.id, activo_preview.id]
         )
         contexto.resultado.update(
             {
+                "fotograma_original_activo_id": activo_original.id,
                 "vista_previa_activo_id": activo_preview.id,
                 "modelo": modelo_usado,
                 "frame_referencia": frame,
@@ -157,6 +180,10 @@ class FlujoVistaPreviaFacial:
         calidad = str(entrada.get("calidad", "rapida"))
         if calidad not in MODELOS_REEMPLAZO:
             raise ValidationError("calidad debe ser 'alta' o 'rapida'.")
+        modo_selector = str(entrada.get("modo_selector", "reference"))
+        if modo_selector not in MODOS_SELECTOR_VALIDOS:
+            raise ValidationError("modo_selector debe ser 'reference', 'one' o 'many'.")
+        distancia_rostro = max(0.1, min(1.5, float(entrada.get("distancia_rostro", 0.6))))
         return (
             {
                 "video_activo_id": video_id,
@@ -165,6 +192,8 @@ class FlujoVistaPreviaFacial:
                 "frame_referencia": int(entrada.get("frame_referencia", 0)),
                 "posicion_rostro": int(entrada.get("posicion_rostro", 0)),
                 "calidad": calidad,
+                "modo_selector": modo_selector,
+                "distancia_rostro": distancia_rostro,
             },
             [video_id, foto_id],
         )

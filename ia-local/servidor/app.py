@@ -30,6 +30,15 @@ app = FastAPI(title="Servidor de modelos IA local", version=__version__,
 _gpu = threading.Lock()
 _EXTENSIONES_PESOS = {".ckpt", ".onnx", ".pth", ".th", ".bin", ".safetensors", ".pt"}
 _EXTENSIONES_VIDEO = {".mp4", ".mov", ".mkv", ".webm", ".avi"}
+_EXTENSIONES_IMAGEN = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+
+
+def extension_resultado(ruta_destino: Path) -> str:
+    """FaceFusion exige que la salida sea del mismo tipo que el destino: imagen -> imagen, video -> video."""
+    sufijo = ruta_destino.suffix.lower()
+    if sufijo in _EXTENSIONES_VIDEO or sufijo in _EXTENSIONES_IMAGEN:
+        return sufijo
+    return ".mp4"
 
 
 def _log_gpu(mensaje: str) -> None:
@@ -196,20 +205,22 @@ def detectar_rostros(video: UploadFile = File(...),
 @app.post("/rostros/reemplazar", summary="FaceFusion: reemplaza un rostro del video por el de una foto")
 def reemplazar_rostro(video: UploadFile = File(...), foto: UploadFile = File(...),
                       frame_referencia: int = Form(0, ge=0), posicion_rostro: int = Form(0, ge=0),
-                      modelo: str = Form(config.FACEFUSION_MODELO, description=", ".join(config.FACEFUSION_MODELOS))):
+                      modelo: str = Form(config.FACEFUSION_MODELO, description=", ".join(config.FACEFUSION_MODELOS)),
+                      modo_selector: Literal["reference", "one", "many"] = Form("reference"),
+                      distancia_rostro: float = Form(0.6, ge=0.1, le=1.5)):
     if modelo not in config.FACEFUSION_MODELOS:
         raise HTTPException(status_code=400, detail=f"modelo debe ser uno de: {', '.join(config.FACEFUSION_MODELOS)}")
     identificador, carpeta = archivos.nueva_carpeta()
     ruta_video = archivos.guardar_subida(video, carpeta, "video")
     ruta_foto = archivos.guardar_subida(foto, carpeta, "foto")
-    extension_video = ruta_video.suffix.lower() if ruta_video.suffix.lower() in _EXTENSIONES_VIDEO else ".mp4"
-    nombre = f"resultado{extension_video}"
+    nombre = f"resultado{extension_resultado(ruta_video)}"
 
     def trabajo():
         _exigir_facefusion()
         _usar("facefusion_reemplazo", lambda m: m.swap(
             str(ruta_foto), str(ruta_video), str(carpeta / nombre),
-            reference_frame_number=frame_referencia, reference_face_position=posicion_rostro), modelo=modelo)
+            reference_frame_number=frame_referencia, reference_face_position=posicion_rostro,
+            selector_mode=modo_selector, reference_face_distance=distancia_rostro), modelo=modelo)
         return {"modelo": modelo, "archivo": archivos.url(identificador, nombre)}
 
     return _atender(trabajo, carpeta)
@@ -240,23 +251,41 @@ def generar_imagen(peticion: PeticionImagen):
     return _atender(trabajo, carpeta)
 
 
-@app.post("/video/animar", summary="Stable Video Diffusion: anima una imagen (requiere SVD descargado)")
+def _tiene_pesos(carpeta: Path) -> bool:
+    return any(
+        f.suffix.lower() in {".safetensors", ".bin", ".ckpt"} and f.stat().st_size > 0
+        for f in carpeta.rglob("*")
+        if f.is_file()
+    ) if carpeta.is_dir() else False
+
+
+@app.post("/video/animar", summary="Anima una imagen con IA (SVD-XT o Stable Diffusion Img2Img)")
 def animar_video(imagen: UploadFile = File(...),
-                 cuadros: int = Form(14, ge=2, le=25), motion_bucket_id: int = Form(127, ge=1, le=255),
-                 fps: int = Form(7, ge=1, le=30), pasos: int = Form(25, ge=1, le=50),
+                 cuadros: int = Form(24, ge=2, le=48), motion_bucket_id: int = Form(127, ge=1, le=255),
+                 fps: int = Form(12, ge=1, le=30), pasos: int = Form(12, ge=1, le=50),
                  ancho: int = Form(768, ge=256, le=1024), alto: int = Form(432, ge=256, le=1024),
-                 semilla: Optional[int] = Form(None)):
+                 semilla: Optional[int] = Form(None),
+                 prompt: Optional[str] = Form(None),
+                 intensidad: float = Form(0.34, ge=0.15, le=0.65)):
     identificador, carpeta = archivos.nueva_carpeta()
     entrada = archivos.guardar_subida(imagen, carpeta, "imagen")
 
     def trabajo():
-        if not any(config.CARPETA_SVD.rglob("*.safetensors")):
-            raise ModeloNoInstalado("SVD no está descargado (ia-instalar.ps1 -ConSVD)")
-        lista, datos = _usar("svd", lambda m: m.animar(
-            str(entrada), cuadros=cuadros, motion_bucket_id=motion_bucket_id, fps=fps, pasos=pasos,
-            ancho=ancho, alto=alto, semilla=semilla))
-        medios.codificar_cuadros(lista, fps, str(carpeta / "video.mp4"))
-        return {"modelo": config.SVD_MODELO, **datos, "archivo": archivos.url(identificador, "video.mp4")}
+        tiene_svd = any(config.CARPETA_SVD.rglob("*.safetensors"))
+        if tiene_svd:
+            lista, datos = _usar("svd", lambda m: m.animar(
+                str(entrada), cuadros=cuadros, motion_bucket_id=motion_bucket_id, fps=fps, pasos=pasos,
+                ancho=ancho, alto=alto, semilla=semilla))
+            modelo_usado = config.SVD_MODELO
+        elif _tiene_pesos(config.CARPETA_STABLE_DIFFUSION):
+            lista, datos = _usar("animacion_sd", lambda m: m.animar(
+                str(entrada), cuadros=cuadros, motion_bucket_id=motion_bucket_id, fps=fps, pasos=pasos,
+                ancho=ancho, alto=alto, semilla=semilla, prompt=prompt, intensidad=intensidad))
+            modelo_usado = config.SD_MODELO
+        else:
+            raise ModeloNoInstalado("No hay modelo de animación descargado (SVD ni Stable Diffusion).")
+        medios.codificar_cuadros(lista, datos.get("fps", fps), str(carpeta / "video.mp4"))
+        return {"modelo": modelo_usado, **datos, "archivo": archivos.url(identificador, "video.mp4")}
 
     return _atender(trabajo, carpeta)
 

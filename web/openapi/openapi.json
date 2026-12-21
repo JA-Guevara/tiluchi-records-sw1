@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TiluchiRecords API",
-    "description": "Backend de TiluchiRecords — Screaming Architecture, Vertical Slicing, Clean Architecture y SOLID sobre FastAPI.",
+    "description": "Backend de TiluchiRecords \u2014 Screaming Architecture, Vertical Slicing, Clean Architecture y SOLID sobre FastAPI.",
     "version": "1.0.0"
   },
   "paths": {
@@ -2242,7 +2242,7 @@
     "/api/v1/proyectos/{proyecto_id}/videoclip/analizar-audio": {
       "post": {
         "tags": [
-          "Producción Videoclip"
+          "Producci\u00f3n Videoclip"
         ],
         "summary": "Analizar Audio Videoclip",
         "operationId": "analizar_audio_videoclip_api_v1_proyectos__proyecto_id__videoclip_analizar_audio_post",
@@ -2294,7 +2294,7 @@
     "/api/v1/proyectos/{proyecto_id}/videoclip": {
       "post": {
         "tags": [
-          "Producción Videoclip"
+          "Producci\u00f3n Videoclip"
         ],
         "summary": "Planificar Videoclip",
         "operationId": "planificar_videoclip_api_v1_proyectos__proyecto_id__videoclip_post",
@@ -2346,7 +2346,7 @@
     "/api/v1/proyectos/{proyecto_id}/videoclip/{proceso_id}/guion": {
       "patch": {
         "tags": [
-          "Producción Videoclip"
+          "Producci\u00f3n Videoclip"
         ],
         "summary": "Revisar Guion Videoclip",
         "operationId": "revisar_guion_videoclip_api_v1_proyectos__proyecto_id__videoclip__proceso_id__guion_patch",
@@ -2407,7 +2407,7 @@
     "/api/v1/proyectos/{proyecto_id}/videoclip/{proceso_id}/escenas/{indice}/regenerar": {
       "post": {
         "tags": [
-          "Producción Videoclip"
+          "Producci\u00f3n Videoclip"
         ],
         "summary": "Regenerar Escena Videoclip",
         "operationId": "regenerar_escena_videoclip_api_v1_proyectos__proyecto_id__videoclip__proceso_id__escenas__indice__regenerar_post",
@@ -2755,7 +2755,7 @@
     "/api/v1/admin/usuarios": {
       "get": {
         "tags": [
-          "Administración"
+          "Administraci\u00f3n"
         ],
         "summary": "Listar Usuarios Admin",
         "operationId": "listar_usuarios_admin_api_v1_admin_usuarios_get",
@@ -2828,7 +2828,7 @@
     "/api/v1/admin/usuarios/{usuario_id}/estado": {
       "patch": {
         "tags": [
-          "Administración"
+          "Administraci\u00f3n"
         ],
         "summary": "Actualizar Estado Usuario Admin",
         "operationId": "actualizar_estado_usuario_admin_api_v1_admin_usuarios__usuario_id__estado_patch",
@@ -2880,7 +2880,7 @@
     "/api/v1/admin/sistema/estado": {
       "get": {
         "tags": [
-          "Administración"
+          "Administraci\u00f3n"
         ],
         "summary": "Obtener Estado Sistema",
         "operationId": "obtener_estado_sistema_api_v1_admin_sistema_estado_get",
@@ -2901,7 +2901,7 @@
     "/api/v1/admin/procesos": {
       "get": {
         "tags": [
-          "Administración"
+          "Administraci\u00f3n"
         ],
         "summary": "Listar Procesos Admin",
         "operationId": "listar_procesos_admin_api_v1_admin_procesos_get",
@@ -2973,7 +2973,7 @@
     "/api/v1/admin/limites/{usuario_id}": {
       "get": {
         "tags": [
-          "Administración"
+          "Administraci\u00f3n"
         ],
         "summary": "Obtener Limites Usuario",
         "operationId": "obtener_limites_usuario_api_v1_admin_limites__usuario_id__get",
@@ -3013,7 +3013,7 @@
       },
       "patch": {
         "tags": [
-          "Administración"
+          "Administraci\u00f3n"
         ],
         "summary": "Actualizar Limites Usuario",
         "operationId": "actualizar_limites_usuario_api_v1_admin_limites__usuario_id__patch",
@@ -3065,7 +3065,7 @@
     "/api/v1/admin/auditoria": {
       "get": {
         "tags": [
-          "Administración"
+          "Administraci\u00f3n"
         ],
         "summary": "Consultar Auditoria Admin",
         "operationId": "consultar_auditoria_admin_api_v1_admin_auditoria_get",
@@ -6167,6 +6167,23 @@
             ],
             "title": "Calidad",
             "default": "alta"
+          },
+          "modo_selector": {
+            "type": "string",
+            "enum": [
+              "reference",
+              "one",
+              "many"
+            ],
+            "title": "Modo Selector",
+            "default": "reference"
+          },
+          "distancia_rostro": {
+            "type": "number",
+            "maximum": 1.5,
+            "minimum": 0.1,
+            "title": "Distancia Rostro",
+            "default": 0.6
           }
         },
         "type": "object",
@@ -8163,6 +8180,23 @@
             ],
             "title": "Calidad",
             "default": "rapida"
+          },
+          "modo_selector": {
+            "type": "string",
+            "enum": [
+              "reference",
+              "one",
+              "many"
+            ],
+            "title": "Modo Selector",
+            "default": "reference"
+          },
+          "distancia_rostro": {
+            "type": "number",
+            "maximum": 1.5,
+            "minimum": 0.1,
+            "title": "Distancia Rostro",
+            "default": 0.6
           }
         },
         "type": "object",

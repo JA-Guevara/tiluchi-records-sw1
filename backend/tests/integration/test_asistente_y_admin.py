@@ -208,3 +208,34 @@ def test_administracion_usuarios_limites_dinamicos_estado_sistema_y_auditoria(
     assert "cuentas.usuario_registrado" in eventos
     assert "admin.limites_actualizados" in eventos
     assert "admin.usuario_bloqueado" in eventos
+
+
+def test_asistente_stream_recupera_con_respaldo_si_primer_proveedor_falla_en_vuelo(
+    entorno: EntornoPrueba, monkeypatch
+) -> None:
+    from tiluchi.shared.domain.errores import ServiceUnavailableError
+
+    def _responder_fb(mensajes, *, permitir_ollama=True, formato_json=False):
+        return ("Respuesta de respaldo segura.", "gemini")
+
+    def _stream_roto(mensajes, *, permitir_ollama=True):
+        async def generador_roto():
+            if False:
+                yield ""
+            raise ServiceUnavailableError("Ollama cayó durante stream", code="LLM_UNAVAILABLE")
+
+        return generador_roto(), "ollama"
+
+    monkeypatch.setattr(entorno.llm, "responder", _responder_fb)
+    monkeypatch.setattr(entorno.llm, "responder_stream", _stream_roto)
+    c = entorno.client
+    headers, _ = registrar_y_autenticar(c, correo="streamfb@tiluchi.com")
+    r = c.post(
+        "/api/v1/asistente/mensajes",
+        headers=headers,
+        json={"mensaje": "¿Por qué falló?", "stream": True},
+    )
+    assert r.status_code == 200
+    assert "event: token" in r.text
+    assert "Respuesta de respaldo segura." in r.text
+    assert '"proveedor": "gemini"' in r.text

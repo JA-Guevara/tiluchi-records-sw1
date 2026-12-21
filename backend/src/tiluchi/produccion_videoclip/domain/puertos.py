@@ -53,9 +53,10 @@ class AnimadorEscenaPort(Protocol):
         imagen_bytes: bytes,
         ancho: int,
         alto: int,
-        cuadros: int = 14,
-        fps: int = 7,
+        cuadros: int = 24,
+        fps: int = 12,
         semilla: int | None = None,
+        prompt: str | None = None,
     ) -> bytes: ...
 
 
@@ -68,6 +69,21 @@ class CompositorVideoclipPort(Protocol):
         movimiento: EstiloMovimiento,
         ancho: int,
         alto: int,
+        escena_indice: int = 0,
+        bpm: float = 120.0,
+        es_estribillo: bool = False,
+    ) -> bytes: ...
+
+    def adaptar_clip_animado(
+        self,
+        *,
+        clip_bytes: bytes,
+        duracion_segundos: float,
+        ancho: int,
+        alto: int,
+        escena_indice: int = 0,
+        bpm: float = 120.0,
+        es_estribillo: bool = False,
     ) -> bytes: ...
 
     def componer_videoclip(

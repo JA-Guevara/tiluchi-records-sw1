@@ -82,6 +82,7 @@ export async function conversar(
   onToken: (texto: string) => void,
   onInicio: (id: string, proveedor: string) => void,
   onAcciones?: (acciones: AccionAsistente[]) => void,
+  onFin?: (id: string, proveedor: string) => void,
 ) {
   const eventos = await abrirEventos("/api/v1/asistente/mensajes", {
     metodo: "POST",
@@ -104,6 +105,9 @@ export async function conversar(
     }
     if (e.evento === "fin") {
       fin = true;
+      if (d.conversacion_id && d.proveedor) {
+        onFin?.(String(d.conversacion_id), String(d.proveedor));
+      }
       if (!accionesEmitidas && d.acciones) {
         const lista = leerAcciones(d.acciones);
         if (lista.length > 0) onAcciones?.(lista);

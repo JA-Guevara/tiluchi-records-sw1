@@ -215,6 +215,8 @@ class ReemplazadorRostrosFalso:
         frame_referencia: int = 0,
         posicion_rostro: int = 0,
         modelo: str = "hyperswap_1a_256",
+        modo_selector: str = "reference",
+        distancia_rostro: float = 0.6,
     ) -> tuple[bytes, str]:
         self.llamadas.append(
             {
@@ -223,6 +225,8 @@ class ReemplazadorRostrosFalso:
                 "frame_referencia": frame_referencia,
                 "posicion_rostro": posicion_rostro,
                 "modelo": modelo,
+                "modo_selector": modo_selector,
+                "distancia_rostro": distancia_rostro,
             }
         )
         if self.rechazar_nsfw:
@@ -317,9 +321,10 @@ class AnimadorSvdFalso:
         imagen_bytes: bytes,
         ancho: int,
         alto: int,
-        cuadros: int = 14,
-        fps: int = 7,
+        cuadros: int = 24,
+        fps: int = 12,
         semilla: int | None = None,
+        prompt: str | None = None,
     ) -> bytes:
         return b"FAKE_SVD_CLIP_" + imagen_bytes[:16]
 
@@ -336,8 +341,24 @@ class CompositorVideoclipFalso:
         movimiento: EstiloMovimiento,
         ancho: int,
         alto: int,
+        escena_indice: int = 0,
+        bpm: float = 120.0,
+        es_estribillo: bool = False,
     ) -> bytes:
         return f"FAKE_CLIP_{movimiento.value}_{ancho}x{alto}".encode("utf-8")
+
+    def adaptar_clip_animado(
+        self,
+        *,
+        clip_bytes: bytes,
+        duracion_segundos: float,
+        ancho: int,
+        alto: int,
+        escena_indice: int = 0,
+        bpm: float = 120.0,
+        es_estribillo: bool = False,
+    ) -> bytes:
+        return f"FAKE_ADAPTED_{ancho}x{alto}_".encode("utf-8") + clip_bytes[:12]
 
     def componer_videoclip(
         self,

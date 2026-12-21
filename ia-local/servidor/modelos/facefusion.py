@@ -64,6 +64,21 @@ def cluster_face_detections(
     )
 
 
+
+# Mensajes de validación de FaceFusion que indican una entrada inválida, no una falla temporal.
+_ERRORES_DE_ENTRADA = (
+    "match the target and output extension",
+    "select an image for source path",
+    "select an image or video for target path",
+    "select a file or directory for output path",
+    "no source face",
+    "no target face",
+    "cannot extract",
+    "invalid value",
+)
+_EXTENSIONES_IMAGEN = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+_MODOS_SELECTOR = {"reference", "one", "many"}
+
 class FaceIdentityProvider:
     """Samples a video and creates persistent identities from facial embeddings."""
 
@@ -298,6 +313,8 @@ class FaceFusionProvider:
         output_path: str,
         reference_frame_number: int = 0,
         reference_face_position: int = 0,
+        selector_mode: str = "reference",
+        reference_face_distance: float = 0.6,
     ) -> str:
         self._require_file(source_image_path, "Source face image")
         self._require_file(target_video_path, "Target video")
@@ -305,6 +322,11 @@ class FaceFusionProvider:
         entrypoint = self.facefusion_path / "facefusion.py"
         if not entrypoint.is_file():
             raise RuntimeError(f"FaceFusion installation not found at {entrypoint}")
+
+        modo = selector_mode if selector_mode in _MODOS_SELECTOR else "reference"
+        distancia = max(0.1, min(1.5, float(reference_face_distance)))
+        es_imagen = Path(target_video_path).suffix.lower() in _EXTENSIONES_IMAGEN
+        tiene_occluder = (self.facefusion_path / ".assets" / "models" / "xseg_1.onnx").is_file()
 
         output = Path(output_path)
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -322,27 +344,46 @@ class FaceFusionProvider:
             "face_swapper",
             "--face-swapper-model",
             self.model,
+            "--face-detector-score",
+            "0.5",
+            "--face-mask-types",
+            *(("box", "occlusion") if tiene_occluder else ("box",)),
             "--face-selector-mode",
-            "reference",
-            "--reference-face-position",
-            str(max(0, int(reference_face_position))),
-            "--reference-frame-number",
-            str(max(0, int(reference_frame_number))),
-            "--reference-face-distance",
-            "0.3",
-            "--execution-providers",
-            self.execution_provider,
-            "--execution-thread-count",
-            "2",
-            "--video-memory-strategy",
-            "strict",
-            "--output-video-encoder",
-            "libx264",
-            "--output-video-quality",
-            "90",
-            "--log-level",
-            "info",
+            modo,
         ]
+        if modo == "reference":
+            command.extend(
+                [
+                    "--reference-face-position",
+                    str(max(0, int(reference_face_position))),
+                    "--reference-frame-number",
+                    str(max(0, int(reference_frame_number))),
+                    "--reference-face-distance",
+                    f"{distancia:.2f}",
+                ]
+            )
+        command.extend(
+            [
+                "--execution-providers",
+                self.execution_provider,
+                "--execution-thread-count",
+                "2",
+                "--video-memory-strategy",
+                "strict",
+            ]
+        )
+        if es_imagen:
+            command.extend(["--output-image-quality", "95"])
+        else:
+            command.extend(
+                [
+                    "--output-video-encoder",
+                    "libx264",
+                    "--output-video-quality",
+                    "90",
+                ]
+            )
+        command.extend(["--log-level", "info"])
         try:
             completed = subprocess.run(
                 command,
@@ -362,7 +403,11 @@ class FaceFusionProvider:
         if "MODELO_CONTENIDO_RECHAZADO" in (completed.stdout or "").splitlines():
             raise ContenidoRechazado("Contenido rechazado por el analizador del modelo.")
         if completed.returncode != 0:
-            raise RuntimeError(f"FaceFusion failed: {self._tail(completed.stdout)}")
+            salida = completed.stdout or ""
+            if any(frase in salida.lower() for frase in _ERRORES_DE_ENTRADA):
+                # Error de los datos enviados: repetir la misma petición nunca funcionará (HTTP 400).
+                raise ValueError(f"FaceFusion rechazó la entrada: {self._tail(salida)}")
+            raise RuntimeError(f"FaceFusion failed: {self._tail(salida)}")
         if not output.is_file() or output.stat().st_size == 0:
             raise RuntimeError(
                 "FaceFusion completed without a valid result video. "

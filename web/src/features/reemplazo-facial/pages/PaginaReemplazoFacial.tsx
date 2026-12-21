@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams, Link } from "react-router";
 import { CheckCircle2, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { ActivoSelector, VistaActivo } from "@/features/archivos";
-import { ProcesoPanel } from "@/features/procesos";
+import { ProcesoPanel, useProceso, useProcesos } from "@/features/procesos";
 import {
   useTextoConsentimiento,
   useConsentimientos,
@@ -48,12 +48,63 @@ export function PaginaReemplazoFacial() {
   const [cantidad, setCantidad] = useState(1);
   const [modo, setModo] = useState<"vista" | "final">("vista");
   const [videoDestino, setVideoDestino] = useState("");
-  const [frame, setFrame] = useState(0);
-  const [pos, setPos] = useState(0);
-  const [rostroElegido, setRostroElegido] = useState<number | null>(null);
+  const [seleccionManual, setSeleccionManual] = useState<{
+    frame: number;
+    pos: number;
+    numero: number | null;
+  } | null>(null);
   const [calidad, setCalidad] = useState<"rapida" | "alta">("rapida");
+  const [modoSelector, setModoSelector] = useState<"reference" | "one" | "many">("reference");
+  const [distancia, setDistancia] = useState(0.6);
   const [error, setError] = useState("");
   const [porRevocar, setPorRevocar] = useState<string | null>(null);
+
+  const procesosProyecto = useProcesos(id);
+  const analisisCompletadoId = useMemo(() => {
+    const lista = procesosProyecto.data ?? [];
+    if (proceso) {
+      const actual = lista.find(
+        (p) => p.id === proceso && p.tipo === "ANALYZE_VIDEO_FACES" && p.estado === "COMPLETED",
+      );
+      if (actual) return actual.id;
+    }
+    const completados = lista
+      .filter((p) => p.tipo === "ANALYZE_VIDEO_FACES" && p.estado === "COMPLETED")
+      .sort((a, b) => new Date(b.creado_en).getTime() - new Date(a.creado_en).getTime());
+    return completados[0]?.id;
+  }, [procesosProyecto.data, proceso]);
+  const analisisDetalle = useProceso(analisisCompletadoId);
+  const rostrosDetectados = useMemo(() => {
+    const res = analisisDetalle.data?.resultado as
+      | {
+          video_activo_id?: string;
+          rostros?: Array<{
+            miniatura_activo_id?: string;
+            segundo: number;
+            frame_referencia: number;
+            posicion_rostro: number;
+          }>;
+        }
+      | undefined;
+    if (!res?.rostros?.length) return [];
+    if (videoDestino && res.video_activo_id && res.video_activo_id !== videoDestino) return [];
+    return res.rostros;
+  }, [analisisDetalle.data, videoDestino]);
+
+  const rostroActivo = useMemo(() => {
+    if (seleccionManual) return seleccionManual;
+    if (rostrosDetectados.length > 0) {
+      return {
+        frame: rostrosDetectados[0].frame_referencia,
+        pos: rostrosDetectados[0].posicion_rostro,
+        numero: 1,
+      };
+    }
+    return { frame: 0, pos: 0, numero: null };
+  }, [seleccionManual, rostrosDetectados]);
+  const frame = rostroActivo.frame;
+  const pos = rostroActivo.pos;
+  const rostroElegido = rostroActivo.numero;
 
   const vigentes = consent.data?.filter((c) => c.vigente) ?? [];
   const consentimientoActivo = vigentes[0];
@@ -171,16 +222,29 @@ export function PaginaReemplazoFacial() {
           <Formulario
             texto="Analizar vídeo"
             enviar={async (d) => {
+              const vid = videoDestino || valor(d, "video");
+              if (!videoDestino && vid) setVideoDestino(vid);
               const p = await analizar.mutateAsync({
-                video_activo_id: valor(d, "video"),
+                video_activo_id: vid,
                 intervalo_segundos: numero(d, "intervalo") || 2,
                 max_rostros: numero(d, "max") || 12,
               });
+              setSeleccionManual(null);
               setProceso(p.proceso_id);
               toast.exito("Análisis de rostros encolado");
             }}
           >
-            <ActivoSelector proyectoId={id} nombre="video" etiqueta="Vídeo" tipos={videos} />
+            <ActivoSelector
+              proyectoId={id}
+              nombre="video"
+              seleccion={videoDestino}
+              cambiar={(v) => {
+                setVideoDestino(v);
+                setSeleccionManual(null);
+              }}
+              etiqueta="Vídeo"
+              tipos={videos}
+            />
             <details className="rounded-xl border border-zinc-200 dark:border-zinc-800 px-3 py-2">
               <summary className="cursor-pointer text-xs font-medium text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5">
                 <SlidersHorizontal size={13} aria-hidden="true" /> Opciones avanzadas de detección
@@ -234,6 +298,8 @@ export function PaginaReemplazoFacial() {
                 video_activo_id: videoDestino || valor(d, "video"),
                 consentimiento_id: consentId,
                 calidad,
+                modo_selector: modoSelector,
+                distancia_rostro: distancia,
                 frame_referencia: frame,
                 posicion_rostro: pos,
                 foto_activo_id: valor(d, "foto0"),
@@ -261,10 +327,75 @@ export function PaginaReemplazoFacial() {
               proyectoId={id}
               nombre="video"
               seleccion={videoDestino}
-              cambiar={setVideoDestino}
+              cambiar={(v) => {
+                setVideoDestino(v);
+                setSeleccionManual(null);
+              }}
               etiqueta="Vídeo de destino"
               tipos={videos}
             />
+
+            {rostrosDetectados.length > 0 ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    Rostros detectados en el vídeo ({rostrosDetectados.length})
+                  </p>
+                  {rostroElegido !== null && (
+                    <Insignia tono="exito">
+                      Rostro {rostroElegido} activo (frame {frame})
+                    </Insignia>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {rostrosDetectados.map((r, i) => {
+                    const activoCard = frame === r.frame_referencia && pos === r.posicion_rostro;
+                    return (
+                      <div
+                        key={`${r.frame_referencia}-${r.posicion_rostro}-${i}`}
+                        className={
+                          "rounded-xl border p-2 transition space-y-2 " +
+                          (activoCard
+                            ? "border-brand-500 bg-brand-500/10 ring-1 ring-brand-500/40"
+                            : "border-zinc-200 dark:border-zinc-800 hover:border-brand-500/50")
+                        }
+                      >
+                        {r.miniatura_activo_id && (
+                          <VistaActivo
+                            id={r.miniatura_activo_id}
+                            mime="image/png"
+                            nombre={`Rostro ${i + 1}`}
+                            abiertoPorDefecto
+                            ocultarToggle
+                          />
+                        )}
+                        <Boton
+                          type="button"
+                          variante={activoCard ? "primario" : "secundario"}
+                          className="w-full py-1.5 text-xs"
+                          onClick={() =>
+                            setSeleccionManual({
+                              frame: r.frame_referencia,
+                              pos: r.posicion_rostro,
+                              numero: i + 1,
+                            })
+                          }
+                        >
+                          {activoCard
+                            ? `Rostro ${i + 1} · ${r.segundo}s ✓`
+                            : `Usar rostro ${i + 1} (${r.segundo}s)`}
+                        </Boton>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : videoDestino ? (
+              <p className="text-xs text-zinc-500">
+                Consejo: analiza el vídeo en el Paso 2 para elegir el rostro exacto y evitar
+                fotogramas negros al inicio.
+              </p>
+            ) : null}
 
             <ActivoSelector
               proyectoId={id}
@@ -272,12 +403,6 @@ export function PaginaReemplazoFacial() {
               etiqueta="Foto del nuevo rostro"
               tipos={fotos}
             />
-
-            {rostroElegido !== null && (
-              <div className="flex items-center gap-2 text-xs">
-                <Insignia tono="exito">Rostro {rostroElegido} seleccionado del análisis</Insignia>
-              </div>
-            )}
 
             <div className="space-y-2" role="radiogroup" aria-label="Tipo de resultado">
               <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
@@ -317,12 +442,61 @@ export function PaginaReemplazoFacial() {
               </div>
             </div>
 
+            <div className="space-y-2" role="radiogroup" aria-label="A quién reemplazar">
+              <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                ¿A quién reemplazar en el vídeo?
+              </p>
+              <div className="grid sm:grid-cols-3 gap-2">
+                <TarjetaOpcion
+                  titulo="Solo el elegido"
+                  descripcion="Mantiene la misma persona en todo el vídeo."
+                  seleccionada={modoSelector === "reference"}
+                  alElegir={() => setModoSelector("reference")}
+                />
+                <TarjetaOpcion
+                  titulo="Persona principal"
+                  descripcion="Cambia el rostro más visible en cada toma."
+                  seleccionada={modoSelector === "one"}
+                  alElegir={() => setModoSelector("one")}
+                />
+                <TarjetaOpcion
+                  titulo="Todos los rostros"
+                  descripcion="Aplica el rostro nuevo a todos en pantalla."
+                  seleccionada={modoSelector === "many"}
+                  alElegir={() => setModoSelector("many")}
+                />
+              </div>
+            </div>
+
             <details className="rounded-xl border border-zinc-200 dark:border-zinc-800 px-3 py-2 space-y-3">
               <summary className="cursor-pointer text-xs font-medium text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5">
-                <SlidersHorizontal size={13} aria-hidden="true" /> Opciones avanzadas (varios
-                rostros o fotograma manual)
+                <SlidersHorizontal size={13} aria-hidden="true" /> Opciones avanzadas (tolerancia,
+                varios rostros o fotograma manual)
               </summary>
               <div className="space-y-3 pt-2">
+                <div className="space-y-1">
+                  <label
+                    htmlFor="distancia-rostro-range"
+                    className="flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                  >
+                    <span>Tolerancia de coincidencia facial</span>
+                    <span className="font-mono text-brand-500">{distancia.toFixed(2)}</span>
+                  </label>
+                  <input
+                    id="distancia-rostro-range"
+                    type="range"
+                    min="0.3"
+                    max="1.0"
+                    step="0.05"
+                    value={distancia}
+                    onChange={(e) => setDistancia(Number(e.target.value))}
+                    className="w-full accent-brand-500"
+                  />
+                  <p className="text-[11px] text-zinc-500">
+                    Más alto ayuda en videoclips con giros de cabeza o luces de escenario
+                    (recomendado: 0.60).
+                  </p>
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                   <Campo
                     etiqueta="Fotograma de referencia"
@@ -330,14 +504,26 @@ export function PaginaReemplazoFacial() {
                     min="0"
                     step="1"
                     value={frame}
-                    onChange={(e) => setFrame(+e.target.value)}
+                    onChange={(e) =>
+                      setSeleccionManual({
+                        frame: Math.max(0, +e.target.value),
+                        pos,
+                        numero: null,
+                      })
+                    }
                   />
                   <Campo
                     etiqueta="Índice del rostro"
                     type="number"
                     min="0"
                     value={pos}
-                    onChange={(e) => setPos(+e.target.value)}
+                    onChange={(e) =>
+                      setSeleccionManual({
+                        frame,
+                        pos: Math.max(0, +e.target.value),
+                        numero: null,
+                      })
+                    }
                   />
                 </div>
                 {modo === "final" && (
@@ -399,11 +585,57 @@ export function PaginaReemplazoFacial() {
           <div className="space-y-4">
             {p.tipo === "FACE_SWAP_PREVIEW" &&
               typeof p.resultado?.vista_previa_activo_id === "string" &&
-              typeof p.entrada?.foto_activo_id === "string" && (
-                <ComparadorAntesDespues
-                  antesActivoId={String(p.entrada.foto_activo_id)}
-                  despuesActivoId={String(p.resultado.vista_previa_activo_id)}
-                />
+              (typeof p.resultado?.fotograma_original_activo_id === "string" ||
+                typeof p.entrada?.foto_activo_id === "string") && (
+                <div className="space-y-3">
+                  <ComparadorAntesDespues
+                    antesActivoId={String(
+                      p.resultado.fotograma_original_activo_id ?? p.entrada?.foto_activo_id,
+                    )}
+                    despuesActivoId={String(p.resultado.vista_previa_activo_id)}
+                  />
+                  {consentimientoActivo &&
+                    typeof p.entrada?.video_activo_id === "string" &&
+                    typeof p.entrada?.foto_activo_id === "string" && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-500/30 bg-brand-500/5 px-3 py-2.5">
+                        <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                          ¿Se ve bien el cambio? Aplica exactamente esta misma configuración al
+                          vídeo completo.
+                        </p>
+                        <Boton
+                          type="button"
+                          cargando={reemplazo.isPending}
+                          onClick={async () => {
+                            try {
+                              const nuevo = await reemplazo.mutateAsync({
+                                video_activo_id: String(p.entrada!.video_activo_id),
+                                foto_activo_id: String(p.entrada!.foto_activo_id),
+                                consentimiento_id: consentimientoActivo.id,
+                                calidad: p.entrada?.calidad === "rapida" ? "rapida" : "alta",
+                                frame_referencia: Number(p.entrada?.frame_referencia ?? 0),
+                                posicion_rostro: Number(p.entrada?.posicion_rostro ?? 0),
+                                modo_selector:
+                                  p.entrada?.modo_selector === "one" ||
+                                  p.entrada?.modo_selector === "many"
+                                    ? p.entrada.modo_selector
+                                    : "reference",
+                                distancia_rostro: Number(p.entrada?.distancia_rostro ?? 0.6),
+                              });
+                              setProceso(nuevo.proceso_id);
+                              toast.exito(
+                                "Reemplazo de vídeo completo encolado",
+                                "Te avisaremos apenas termine el procesamiento.",
+                              );
+                            } catch (e) {
+                              setError(mensajeParaUsuario(e));
+                            }
+                          }}
+                        >
+                          Aplicar este rostro al vídeo completo
+                        </Boton>
+                      </div>
+                    )}
+                </div>
               )}
             <div className="grid md:grid-cols-3 gap-3">
               {Array.isArray(p.resultado?.rostros) &&
@@ -435,9 +667,11 @@ export function PaginaReemplazoFacial() {
                         onClick={() => {
                           if (typeof p.resultado?.video_activo_id === "string")
                             setVideoDestino(p.resultado.video_activo_id);
-                          setFrame(r.frame_referencia);
-                          setPos(r.posicion_rostro);
-                          setRostroElegido(i + 1);
+                          setSeleccionManual({
+                            frame: r.frame_referencia,
+                            pos: r.posicion_rostro,
+                            numero: i + 1,
+                          });
                           toast.exito(
                             `Rostro ${i + 1} seleccionado`,
                             "Ahora elige la foto nueva en el paso 3.",
